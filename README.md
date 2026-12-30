@@ -1,0 +1,176 @@
+# 页间 · 我的阅读记录
+
+页间是一个个人阅读管理网页：把想读、在读、已读的书放在同一张书架上，记录评分和读书笔记，也可以在浏览器里阅读三本英文公版 EPUB。前端用原生 HTML、CSS 和 JavaScript 写成，没有构建步骤。
+
+在线访问：<https://z3126.github.io/reading-journal/>
+
+项目最初是前端课程学习期间的练习，用来练 DOM 操作、表单校验、本地存储和响应式布局；后来在原有书架上补了数字阅览室（基于 EPUB.js）和可选的账号同步。云端部分依赖单独的 Java 后端仓库 [java-book-manager](https://github.com/z3126/java-book-manager)，本仓库不含后端代码，GitHub Pages 也不运行 Java 服务。不连接后端时，页面就是一个在本机浏览器里使用的离线工具。
+
+## 功能
+
+### 书架
+
+- 首页统计全部、想读、在读、已读的藏书数量，并展示最近加入的在读图书。
+- 每本书记录书名、作者、分类、阅读状态、1–5 星评分（可不评分）、最多 120 字的读书笔记和封面配色。
+- 首次打开自带 8 本示例藏书（想读 3、在读 2、已读 3），可以直接修改或删除。
+- 支持按状态筛选；按书名、作者、分类或笔记做多关键词搜索，多个关键词需要同时命中；按最近加入、书名或评分排序。
+- 添加和编辑共用一张表单，书名和作者必填，格式错误提示在对应字段下方。删除前弹出确认框，并说明该书的笔记会一并删除。
+- 书架保存在 localStorage，同一浏览器的多个标签页通过 `storage` 事件保持同步。存储被禁用或配额不足时给出提示；读到损坏的旧数据会先把原值备份到独立键，再回退到示例藏书。
+
+### 数字阅览室
+
+- 内置三本英文公版书：*Alice's Adventures in Wonderland*（Gutenberg #11）、*Pride and Prejudice*（#1342）、*The Adventures of Sherlock Holmes*（#1661）。书籍和脚本随仓库提供，不依赖外部 CDN。
+- 阅览室列表显示每本书已读到的百分比。进入后正文按分页方式单栏排版，可以按目录跳转章节，也可以上一页、下一页翻页。
+- 键盘 ←、→ 翻页，Esc 关闭；焦点在输入框或笔记编辑区时不会触发翻页。阅读器打开时，Tab 焦点只在阅读器内循环。
+- 在正文中选中一句话，可以写一段不超过 500 字的批注并保存为摘录。摘录列表支持修改批注和删除，摘录原文与位置不变；重新打开书时会恢复已保存的高亮。
+- 阅读位置按 EPUB CFI 记录，同时保存百分比；再次打开同一本书会回到上次位置。翻页、关闭阅读器都会保存，离线模式延迟 300ms、云端模式延迟 750ms 防抖。
+- 手机宽度下，正文显示在上方，批注面板变成可收起的底部区域，也可以展开阅读。
+
+### 可选云端书架
+
+- 默认不连接后端。配置了 API 地址后，右上角会变成“本机离线 · 可登录”，点开账号弹窗可以登录或注册账号，也可以直接填入页面标明的公开演示账号 `demo` / `demo1234`。演示账号是共享的，只用于体验同步流程。
+- 登录后显示云端书架，账号面板提供退出按钮。本机离线书架单独保留：登录不会把本机书籍上传到云端，退出后页面回到原来的离线书架。
+- 云端模式下，书内进度和摘录写入当前账号；服务端返回 401（会话过期或被撤销）时，前端清除本地会话并切回离线书架，同时提示重新登录。
+- 注册需要 3–20 位字母、数字或下划线组成的用户名，1–30 字符的显示名，以及 8–72 个字符的密码（UTF-8 编码不超过 72 字节）。密码只随登录、注册请求发送，不写入 localStorage。
+
+## 截图
+
+截图由无头 Chrome 在本机离线模式下生成，使用的是仓库自带的示例数据，时间与摘录内容均为演示值。
+
+| 桌面书架 | 数字阅览室 |
+| --- | --- |
+| ![桌面书架首页](docs/screenshots/desktop-home.png) | ![数字阅览室](docs/screenshots/reading-room-desktop.png) |
+
+| 桌面阅读器：分页正文与页边批注 |
+| --- |
+| ![桌面阅读器](docs/screenshots/reader-desktop.png) |
+
+| 手机书架 | 添加图书 | 手机阅读器 |
+| --- | --- | --- |
+| ![手机书架](docs/screenshots/mobile-home.png) | ![添加图书弹窗](docs/screenshots/mobile-add-book.png) | ![手机阅读器](docs/screenshots/reader-mobile.png) |
+
+| 手机数字阅览室 | 云端书架入口 |
+| --- | --- |
+| ![手机数字阅览室](docs/screenshots/reading-room-mobile.png) | ![账号弹窗](docs/screenshots/account-mobile.png) |
+
+<details>
+<summary>桌面书架完整页面截图</summary>
+
+![桌面书架完整页面](docs/screenshots/desktop-full.png)
+
+</details>
+
+## 技术实现
+
+- `index.html` 是单页入口，两个主视图为“我的书架”和“数字阅览室”，另有添加/编辑、删除确认、账号三个 `<dialog>` 弹窗。
+- `js/app.js`：书架状态、示例数据、本地存储、筛选排序、渲染、表单校验、删除确认、账号弹窗，以及离线与云端模式的切换。
+- `js/api.js`：封装 `fetch`。用 `?api=` 配置后端地址，同源地址保存为相对路径，跨源地址保存为 origin，`?api=off` 清除配置；请求使用 `cache: "no-store"`、`credentials: "omit"`，需要认证时带 `Authorization: Bearer <token>`；收到 401 时清理会话并广播 `yejian:unauthorized`。
+- `js/reader.js`：EPUB 渲染、目录、翻页、进度保存与恢复、选区摘录、高亮和批注的增删改。云端模式用 Promise 链串行提交进度，避免翻页过快时旧位置覆盖新位置；加载或保存失败时在界面上显示状态，不会删除本机的离线书架。
+- `js/ebooks.js`：三本内置 EPUB 的书目信息（书名、作者、分类、文件路径、中文简介等）。
+- `css/styles.css` 负责书架界面与基础设计变量；`css/workspace.css` 负责数字阅览室、阅读器、账号弹窗等扩展界面。
+- 书目和笔记文字通过 `textContent` 写入页面，不拼接 HTML 字符串。页面没有使用框架，也没有 Service Worker；这里的“离线”指页面打开后数据保存在本机、不需要后端接口。
+
+### 浏览器里的数据
+
+| localStorage 键 | 内容 |
+| --- | --- |
+| `yejian-library-v1` | 离线书架：书目、状态、评分、笔记 |
+| `yejian-library-v1-unreadable-backup` | 读取失败时备份的原始值 |
+| `yejian-reader-progress-v1` | 离线阅读进度：EPUB CFI、百分比 |
+| `yejian-reader-notes-v1` | 离线摘录、批注与对应位置 |
+| `yejian-api-v1` | 已保存的后端地址（相对路径或 origin） |
+| `yejian-session-v1` | 云端登录令牌、用户信息和过期时间 |
+
+离线数据只属于当前浏览器、当前来源（协议、域名和端口）。换浏览器、换设备或换访问地址后看不到原来的离线书架，部署页面与 `http://localhost:5173` 的离线数据也互不相通。
+
+### 与后端的分工
+
+- 前端负责书架交互、离线存储、同步调用和错误提示；云端书目的增删改查、账号认证以及不同用户之间的数据隔离由 Java 后端完成。前端的长度、格式校验用于改善输入体验，不承担安全职责。
+- 后端仓库：[java-book-manager](https://github.com/z3126/java-book-manager)。后端使用 Spring Boot 和 SQL 数据库，默认监听 8080 端口；本仓库不托管它，GitHub Pages 上也没有它。
+- 安全边界：云端登录令牌由前端保存在 localStorage，没有单独的刷新令牌，过期或被撤销后回到离线模式。因为没有使用 HttpOnly Cookie，页面内一旦出现 XSS，令牌就可以被脚本读到。这个账号服务是配合前端练习和作品展示的实现，不作为生产级身份服务使用。
+
+### 关于 EPUB.js 的 off-canvas iframe
+
+EPUB.js 会在阅读器容器里创建 iframe 来排版正文。测试环境中 Chrome 会对 iframe 输出一条 `Permissions policy violation: unload is not allowed` 警告，不影响翻页、选词和进度保存；自动化测试会忽略这一条已知警告，其他控制台错误和页面异常都会让测试失败。
+
+## 目录
+
+```
+reading-journal/
+├── index.html                  单页入口
+├── css/
+│   ├── styles.css              书架界面与设计变量
+│   └── workspace.css           阅览室、阅读器、账号弹窗
+├── js/
+│   ├── app.js                  书架逻辑与账号入口
+│   ├── api.js                  云端接口封装
+│   ├── ebooks.js               内置 EPUB 书目信息
+│   └── reader.js               阅读器与摘录批注
+├── assets/
+│   ├── favicon.svg
+│   ├── ebooks/                 三本英文公版 EPUB
+│   └── vendor/                 EPUB.js、JSZip 及第三方许可说明
+├── docs/screenshots/           README 中的截图
+├── tests/
+│   ├── e2e.cjs                 书架主流程测试
+│   └── reader.cjs              阅读器、摘录与账号入口测试
+├── package.json
+├── LICENSE
+└── README.md
+```
+
+## 本地运行
+
+需要 Python 3（或任意能托管静态文件的本地服务器）。不要直接双击 `index.html`，通过 `file://` 打开时浏览器会拦截 EPUB 的读取请求。
+
+```powershell
+cd reading-journal
+python -m http.server 5173
+```
+
+浏览器打开 <http://localhost:5173/?api=off>。`?api=off` 会清除浏览器里保存的后端地址，确保页面以离线模式启动并停止调用云端接口；不想要某个旧地址时也可以用它重置。不带 `?api=` 时，页面会沿用上一次保存的配置，没有配置则按离线模式运行。
+
+### 连接本地后端
+
+1. 按 [java-book-manager 的说明](https://github.com/z3126/java-book-manager) 启动后端。默认地址是 `http://localhost:8080`，首次启动会创建演示账号 `demo` / `demo1234` 和示例数据。
+2. 前端继续用上面的静态服务器，打开 <http://localhost:5173/?api=http://localhost:8080>。
+3. 点右上角的“本机离线 · 可登录”，使用演示账号或新注册的账号登录，页面会切换到云端书架。
+
+前端和后端在不同端口，后端只对本机来源（`localhost`、`127.0.0.1` 的任意端口）和 `https://z3126.github.io` 开放跨域，其他来源会返回 403。如果前端通过 HTTPS 访问，后端地址也必须是 HTTPS，否则浏览器会拦截混合内容。线上页面没有预设 API 地址，默认以离线模式使用；要在线上启用云端书架，需要准备一个可以从 HTTPS 访问的后端地址，再用 `?api=` 填入。
+
+## 自动化测试
+
+```powershell
+npm install
+npm run test:all
+```
+
+也可以分开运行：`npm test` 只跑书架测试，`npm run test:reader` 只跑阅读器测试。测试不需要后端，会自动启动临时静态服务器和无头 Chrome；依赖 Node.js 18 或更高版本，以及本机已安装的 Chrome（不在默认路径时用环境变量 `CHROME_PATH` 指定）。截图输出到系统临时目录，不会写进仓库。
+
+- `tests/e2e.cjs`：桌面和手机视口下的书架主流程，包括首次打开时的示例数据、添加与编辑的校验和持久化、搜索、筛选、排序、删除确认与取消、手机宽度下的布局和触屏添加、空书架、损坏数据回退，以及整轮测试没有 JS 报错、`console.error` 或失败请求。
+- `tests/reader.cjs`：从书架进入阅览室、打开真实 EPUB 后的分页、目录与进度、划词摘录和批注的新增、修改、删除、关闭后重开继续续读、手机宽度布局、无后端时的账号入口与演示账号展示（只检查界面，不发送登录请求）。
+
+当前版本的测试结果（2026-12-30，Node.js + 本机 Chrome 实测）：
+
+| 测试文件 | 断言数 | 结果 |
+| --- | --- | --- |
+| `tests/e2e.cjs` | 104 | 通过 |
+| `tests/reader.cjs` | 31 | 通过 |
+| 合计 | 135 | 通过 |
+
+测试输出里的“断言”按 `check()` 调用计数。阅读器测试会打印一条已知的 ePub.js iframe `unload` 权限策略警告，属于预期输出。
+
+## 已知范围
+
+- 只内置三本英文公版 EPUB，没有中文译本；暂不支持导入自己的 EPUB 或调整正文字号。
+- 离线模式依赖 localStorage，没有 Service Worker；断网刷新页面取决于浏览器自身的缓存，需要跨设备使用时请通过云端账号。
+- 离线书架与云端书架是两个独立数据源，没有合并、导入导出或迁移功能；退出登录不会把云端内容复制到本机，离线期间的改动也不会在下次登录时自动上传。
+- 云端阅读进度以最后一次提交为准，没有多端冲突合并；演示账号为所有访问者共用。
+- 自动化测试只覆盖本机 Chrome，尚未覆盖其他浏览器和实体手机；手机布局在测试中使用 390px 宽的视口。
+- 后端默认使用本地开发与演示配置；GitHub Pages 只发布前端静态文件。
+
+## 第三方资源与许可
+
+- 本仓库代码以 MIT 许可发布，见 [LICENSE](LICENSE)。
+- [EPUB.js](https://github.com/futurepress/epub.js) 0.3.93：BSD-2-Clause；[JSZip](https://github.com/Stuk/jszip) 3.10.2：MIT 或 GPL-3.0 双许可。压缩后的脚本放在 `assets/vendor/`，来源、版本和许可见 [assets/vendor/THIRD_PARTY.md](assets/vendor/THIRD_PARTY.md) 以及同目录的 `epubjs-LICENSE.txt`。
+- 三本英文书来自 Project Gutenberg（#11、#1342、#1661），原作在美国属于公有领域。页面上的中文书名、作者名、分类与简介是为本项目整理的文字，不是 EPUB 的译文；各书保留了原始版权与许可页。

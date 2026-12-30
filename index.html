@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="页间：记录想读、在读与已读，也可以在数字阅览室直接翻开公版 EPUB，留下阅读进度与摘录。">
+  <meta name="theme-color" content="#F2F4EA">
+  <title>页间 · 我的阅读记录</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/workspace.css">
+  <script src="assets/vendor/jszip.min.js" defer></script>
+  <script src="assets/vendor/epub.min.js" defer></script>
+  <script src="js/ebooks.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/reader.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#shelf">跳到我的书架</a>
+
+  <div class="page-shell">
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="页间首页">
+        <span class="brand-mark" aria-hidden="true">页</span>
+        <span class="brand-words">
+          <span class="brand-name">页间</span>
+          <span class="brand-tagline">我的阅读记录</span>
+        </span>
+      </a>
+      <nav class="workspace-nav" aria-label="工作区切换">
+        <button class="workspace-tab" type="button" data-workspace-tab="library" aria-current="page">我的书架</button>
+        <button class="workspace-tab" type="button" data-workspace-tab="reading-room">数字阅览室</button>
+      </nav>
+      <div class="header-actions">
+        <button class="local-note storage-pill" id="account-button" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path d="M12 3 4.5 6v5.2c0 4.5 3.1 7.8 7.5 9.8 4.4-2 7.5-5.3 7.5-9.8V6L12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="m8.6 12 2.2 2.2 4.6-4.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span id="storage-label">本机离线模式</span>
+        </button>
+        <button class="btn btn-primary" id="add-book-btn" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+          添一本书
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="kicker">把读书这件小事，认真记下来</p>
+          <h1 id="hero-title">读到哪里，<br><span>就记到哪里。</span></h1>
+          <p class="hero-desc">整理想读、在读和已读的书。读过的留下一点想法，没读完的也不着急。</p>
+          <div class="hero-stats" role="group" aria-label="按阅读状态查看藏书">
+            <button class="stat" type="button" data-stat-filter="all" aria-pressed="true">
+              <span class="stat-number" data-total>8</span>
+              <span class="stat-label">全部藏书</span>
+            </button>
+            <button class="stat" type="button" data-stat-filter="want" aria-pressed="false">
+              <span class="stat-number" data-count-for="want">0</span>
+              <span class="stat-label">想读</span>
+            </button>
+            <button class="stat" type="button" data-stat-filter="reading" aria-pressed="false">
+              <span class="stat-number" data-count-for="reading">0</span>
+              <span class="stat-label">在读</span>
+            </button>
+            <button class="stat" type="button" data-stat-filter="read" aria-pressed="false">
+              <span class="stat-number" data-count-for="read">0</span>
+              <span class="stat-label">已读</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-art" id="hero-art" aria-hidden="true">
+          <span class="art-spark art-spark-left">✦</span>
+          <span class="art-spark art-spark-right">✧</span>
+          <div class="spotlight-wrap">
+            <div class="spotlight-book">
+              <span class="spotlight-spine"></span>
+              <span class="spotlight-ribbon"></span>
+              <div class="spotlight-body">
+                <p class="spotlight-label" id="spotlight-label">此刻正在读</p>
+                <p class="spotlight-title" id="spotlight-title" data-length="short">被讨厌的勇气</p>
+                <p class="spotlight-author" id="spotlight-author">岸见一郎、古贺史健</p>
+              </div>
+              <span class="spotlight-glyph" id="spotlight-glyph">勇</span>
+            </div>
+          </div>
+          <div class="reading-seal">
+            <span>每天</span>
+            <span>读一点</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="shelf" id="shelf" aria-labelledby="shelf-title">
+        <div class="shelf-heading">
+          <div>
+            <p class="section-kicker">我的书架</p>
+            <h2 id="shelf-title">想读的、在读的、读过的，都在这儿。</h2>
+          </div>
+          <p class="result-count" aria-live="polite">共 <strong id="visible-count">8</strong> 本</p>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+              <circle cx="10.8" cy="10.8" r="6.8" fill="none" stroke="currentColor" stroke-width="1.9"/>
+              <path d="m16 16 4.3 4.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+            </svg>
+            <label class="sr-only" for="search-input">搜索图书</label>
+            <input id="search-input" type="search" placeholder="搜书名、作者或一句读书笔记" autocomplete="off">
+            <kbd aria-hidden="true">/</kbd>
+          </div>
+
+          <div class="filter-group" role="group" aria-label="按阅读状态筛选">
+            <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">全部 <span data-count-for="all">8</span></button>
+            <button class="filter-btn" type="button" data-filter="want" aria-pressed="false">想读 <span data-count-for="want">0</span></button>
+            <button class="filter-btn" type="button" data-filter="reading" aria-pressed="false">在读 <span data-count-for="reading">0</span></button>
+            <button class="filter-btn" type="button" data-filter="read" aria-pressed="false">已读 <span data-count-for="read">0</span></button>
+          </div>
+
+          <label class="sort-control" for="sort-select">
+            <span>排序</span>
+            <select id="sort-select">
+              <option value="recent">最近加入</option>
+              <option value="title">按书名</option>
+              <option value="rating">评分最高</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="book-grid" id="book-grid"></div>
+
+        <div class="empty-state" id="empty-state" hidden>
+          <div class="empty-illustration" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          <h3 id="empty-title">书架还是空的</h3>
+          <p id="empty-desc">把最近想读的书添进来，第一本总是最特别的。</p>
+          <button class="btn btn-primary" id="empty-action" type="button">添一本书</button>
+        </div>
+      </section>
+
+      <section class="reading-room" id="reading-room" aria-labelledby="reading-room-title" hidden>
+        <header class="room-intro">
+          <div class="room-intro-copy">
+            <p class="room-kicker"><span aria-hidden="true"></span>数字阅览室</p>
+            <h2 id="reading-room-title">好书不只在书架上，<br><em>也在这一页。</em></h2>
+            <p class="room-lead">选一本公版原作，直接在这里翻开。文字会随屏幕重新排版，读到哪一页、在哪句话旁边停了停，都可以留下。</p>
+          </div>
+          <div class="room-seal" aria-hidden="true">
+            <span>公版原作</span>
+            <strong>阅</strong>
+            <small>EPUB · 自由阅读</small>
+          </div>
+        </header>
+
+        <div class="room-collection">
+          <div class="room-collection-head">
+            <div>
+              <p class="room-section-label">开卷可读</p>
+              <h3>三本公版好书，等一位读者。</h3>
+            </div>
+            <p class="room-source">Project Gutenberg 英文原作 · 无需注册也可离线阅读</p>
+          </div>
+          <div class="ebook-grid" id="ebook-grid"></div>
+        </div>
+
+        <p class="room-footnote"><span aria-hidden="true">※</span><span id="room-sync-state">离线阅读的进度和摘录保存在当前浏览器；登录云端书库后，会保存到你的个人账号。</span></p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-brand">
+        <span class="brand-mark brand-mark-small" aria-hidden="true">页</span>
+        <div>
+          <strong>页间</strong>
+          <p>个人阅读工作台 · 离线可用，可选云端同步</p>
+        </div>
+      </div>
+      <p class="footer-note">默认是纯离线模式，记录保存在当前浏览器。连接 Java 云端服务后，登录即可把自己的书架、阅读进度与摘录保存到个人账号。</p>
+    </footer>
+  </div>
+
+  <!-- 沉浸式 EPUB 阅读层 -->
+  <section class="reader-shell" id="reader-shell" role="dialog" aria-modal="true" aria-labelledby="reader-title" hidden>
+    <header class="reader-topbar">
+      <button class="reader-icon-btn reader-back-btn" id="reader-back-btn" type="button" aria-label="回到阅览室">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>回到阅览室</span>
+      </button>
+      <div class="reader-book-heading">
+        <p class="reader-overline">正在阅读 <span aria-hidden="true">/</span> <span id="reader-original-title"></span></p>
+        <h2 id="reader-title">书页</h2>
+      </div>
+      <div class="reader-top-actions">
+        <span class="reader-toggle-label" id="reader-chapter-label"></span>
+        <button class="reader-icon-btn reader-notes-toggle" id="reader-notes-toggle" type="button" aria-expanded="true" aria-controls="reader-notes-panel">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+            <path d="M6 4.5h9l3 3V19.5H6V4.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+            <path d="M9 11h6M9 14.5h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <span>页边笔记</span>
+          <span class="reader-note-count" id="reader-note-count">0</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="reader-workspace">
+      <div class="reader-desk">
+        <div class="reader-frame" id="reader-frame">
+          <div class="epub-viewer" id="epub-viewer"></div>
+          <div class="reader-loading" id="reader-loading" role="status">
+            <span class="reader-loading-mark" aria-hidden="true">阅</span>
+            <p id="reader-loading-text">正在翻开书页…</p>
+          </div>
+          <div class="reader-error" id="reader-error" role="alert" hidden>
+            <strong>这一页暂时没能翻开</strong>
+            <p id="reader-error-text">请检查网络后，再试一次。</p>
+            <button class="btn btn-primary" id="reader-retry-btn" type="button">重新翻开</button>
+          </div>
+        </div>
+
+        <footer class="reader-footer">
+          <button class="reader-turn-btn" id="reader-prev-btn" type="button">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            上一页
+          </button>
+          <div class="reader-progress-wrap">
+            <div class="reader-progress-track" role="progressbar" aria-label="全书阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="reader-progress-track">
+              <span id="reader-progress-fill"></span>
+            </div>
+            <span class="reader-percent" id="reader-percent">0%</span>
+          </div>
+          <span class="reader-sync-state" id="reader-sync-state" role="status" aria-live="polite">本机保存</span>
+          <button class="reader-turn-btn" id="reader-next-btn" type="button">
+            下一页
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="m10 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </footer>
+      </div>
+
+      <aside class="reader-notes" id="reader-notes-panel" aria-labelledby="reader-notes-title">
+        <header class="reader-notes-head">
+          <div class="account-identity">
+            <p class="reader-notes-kicker">留在页边</p>
+            <h3 id="reader-notes-title">摘录与旁批</h3>
+          </div>
+          <button class="reader-notes-close" id="reader-notes-close-btn" type="button" aria-label="收起页边笔记">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          </button>
+        </header>
+        <div class="reader-notes-scroll">
+          <p class="reader-notes-hint" id="reader-notes-hint">在书页上划选一句话，它就会出现在这里。你还可以在旁边写下自己的批注。</p>
+          <div class="reader-composer">
+            <div class="selection-preview" id="selection-preview" hidden>
+              <span class="selection-mark" aria-hidden="true">“</span>
+              <p id="selection-excerpt"></p>
+            </div>
+            <label class="sr-only" for="reader-comment">给这段摘录写批注（选填）</label>
+            <textarea id="reader-comment" rows="3" maxlength="500" placeholder="选好一句后，在这里写下你的想法（选填）"></textarea>
+            <div class="reader-composer-actions">
+              <span class="reader-comment-count" id="reader-comment-count">0 / 500</span>
+              <button class="btn btn-primary btn-small" id="save-note-btn" type="button" disabled>保存摘录</button>
+            </div>
+            <p class="reader-note-status" id="reader-note-status" role="status" aria-live="polite"></p>
+          </div>
+          <div class="reader-notes-list" id="reader-notes-list"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 添书 / 编辑共用表单 -->
+  <dialog class="modal book-modal" id="book-dialog" aria-labelledby="dialog-title">
+    <form id="book-form" novalidate>
+      <header class="modal-header">
+        <div>
+          <h2 id="dialog-title">添一本书</h2>
+          <p id="dialog-subtitle">记下书名和作者，剩下的慢慢补。</p>
+        </div>
+        <button class="icon-btn" id="close-book-dialog" type="button" aria-label="关闭窗口">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </header>
+
+      <div class="form-body">
+        <input id="book-id" name="id" type="hidden">
+
+        <label class="field" for="book-title">
+          <span class="field-label">书名 <small>必填</small></span>
+          <input id="book-title" name="title" type="text" maxlength="60" placeholder="例如：悉达多" autocomplete="off" required aria-describedby="title-error">
+          <span class="field-error" id="title-error" role="alert"></span>
+        </label>
+
+        <div class="field-row">
+          <label class="field" for="book-author">
+            <span class="field-label">作者 <small>必填</small></span>
+            <input id="book-author" name="author" type="text" maxlength="40" placeholder="例如：赫尔曼·黑塞" autocomplete="off" required aria-describedby="author-error">
+            <span class="field-error" id="author-error" role="alert"></span>
+          </label>
+
+          <label class="field" for="book-category">
+            <span class="field-label">分类 <small>必填</small></span>
+            <select id="book-category" name="category" required aria-describedby="category-error">
+              <option value="" selected disabled>选一个分类</option>
+              <option value="文学">文学</option>
+              <option value="小说">小说</option>
+              <option value="历史">历史</option>
+              <option value="心理">心理</option>
+              <option value="社科">社科</option>
+              <option value="计算机">计算机</option>
+              <option value="设计">设计</option>
+              <option value="其他">其他</option>
+            </select>
+            <span class="field-error" id="category-error" role="alert"></span>
+          </label>
+        </div>
+
+        <fieldset class="field">
+          <legend class="field-label">阅读状态</legend>
+          <div class="status-options">
+            <label class="choice-card">
+              <input type="radio" name="status" value="want" checked>
+              <span>想读</span>
+            </label>
+            <label class="choice-card">
+              <input type="radio" name="status" value="reading">
+              <span>在读</span>
+            </label>
+            <label class="choice-card">
+              <input type="radio" name="status" value="read">
+              <span>已读</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <label class="field" id="rating-field" for="book-rating" hidden>
+          <span class="field-label">读完后打几分 <small>可选</small></span>
+          <select id="book-rating" name="rating">
+            <option value="">暂不评分</option>
+            <option value="5">★★★★★　非常喜欢</option>
+            <option value="4">★★★★☆　挺不错</option>
+            <option value="3">★★★☆☆　还不错</option>
+            <option value="2">★★☆☆☆　有点一般</option>
+            <option value="1">★☆☆☆☆　不太适合我</option>
+          </select>
+        </label>
+
+        <fieldset class="field">
+          <legend class="field-label">封面的颜色</legend>
+          <div class="palette-options">
+            <label class="palette-option" title="松绿">
+              <input type="radio" name="palette" value="forest" checked aria-label="松绿">
+              <span class="palette-swatch swatch-forest"></span>
+            </label>
+            <label class="palette-option" title="橘红">
+              <input type="radio" name="palette" value="tomato" aria-label="橘红">
+              <span class="palette-swatch swatch-tomato"></span>
+            </label>
+            <label class="palette-option" title="芥末黄">
+              <input type="radio" name="palette" value="mustard" aria-label="芥末黄">
+              <span class="palette-swatch swatch-mustard"></span>
+            </label>
+            <label class="palette-option" title="钴蓝">
+              <input type="radio" name="palette" value="blue" aria-label="钴蓝">
+              <span class="palette-swatch swatch-blue"></span>
+            </label>
+            <label class="palette-option" title="梅紫">
+              <input type="radio" name="palette" value="plum" aria-label="梅紫">
+              <span class="palette-swatch swatch-plum"></span>
+            </label>
+            <label class="palette-option" title="晴空蓝">
+              <input type="radio" name="palette" value="sky" aria-label="晴空蓝">
+              <span class="palette-swatch swatch-sky"></span>
+            </label>
+          </div>
+        </fieldset>
+
+        <label class="field" for="book-note">
+          <span class="field-label">留下一句话 <small>选填</small></span>
+          <textarea id="book-note" name="note" rows="3" maxlength="120" placeholder="读到哪句话想记下来？" aria-describedby="note-error note-count"></textarea>
+          <span class="field-meta">
+            <span class="field-error" id="note-error" role="alert"></span>
+            <span class="char-count" id="note-count">0 / 120</span>
+          </span>
+        </label>
+      </div>
+
+      <footer class="modal-actions">
+        <button class="btn btn-quiet" id="cancel-book-dialog" type="button">取消</button>
+        <button class="btn btn-primary" id="save-book-btn" type="submit">放进书架</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- 删除确认 -->
+  <dialog class="modal confirm-modal" id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-desc">
+    <div class="confirm-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="26" height="26">
+        <path d="M4 7h16M9 7V4.5h6V7m-8 0 .8 12h8.4L17 7M10 10.5v5M14 10.5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <h2 id="delete-title">要把这本书从书架上拿走吗？</h2>
+    <p id="delete-desc">删除后无法恢复，已经写下的那句读书笔记也会一起消失。</p>
+    <div class="modal-actions">
+      <button class="btn btn-quiet" id="cancel-delete-btn" type="button">先留着</button>
+      <button class="btn btn-danger" id="confirm-delete-btn" type="button">确认删除</button>
+    </div>
+  </dialog>
+
+  <!-- 可选云端账号：仅在配置 API 地址时使用 -->
+  <dialog class="modal account-modal" id="account-dialog" aria-labelledby="account-title">
+    <form id="account-form" novalidate>
+      <header class="modal-header">
+        <div>
+          <h2 id="account-title">云端书架</h2>
+          <p id="account-subtitle">登录后，书架、阅读进度和摘录会跟着账号走。</p>
+        </div>
+        <button class="icon-btn" id="close-account-dialog" type="button" aria-label="关闭账号窗口">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="form-body account-body">
+        <div class="account-signed-in" id="account-signed-in" hidden>
+          <span class="account-avatar" id="account-avatar" aria-hidden="true">读</span>
+          <div>
+            <strong id="account-display-name-text">读者</strong>
+            <p id="account-username-text">@reader</p>
+          </div>
+          <button class="btn btn-quiet" id="account-logout-btn" type="button">退出登录</button>
+        </div>
+        <div id="account-auth">
+          <div class="account-mode-tabs" role="tablist" aria-label="登录或注册">
+            <button type="button" role="tab" id="account-login-tab" data-auth-mode="login" aria-selected="true">登录</button>
+            <button type="button" role="tab" id="account-register-tab" data-auth-mode="register" aria-selected="false">注册新账号</button>
+          </div>
+          <div class="account-demo-row">
+            <span>只是想看看云端同步？</span>
+            <button class="text-btn" id="fill-demo-btn" type="button">填入公开演示账号</button>
+          </div>
+          <p class="account-demo-hint">公开演示账号，仅用于演示：<code>demo</code> / <code>demo1234</code></p>
+          <label class="field" for="account-username">
+            <span class="field-label">用户名 <small>3–20 位字母、数字或下划线</small></span>
+            <input id="account-username-input" name="username" type="text" maxlength="20" autocomplete="username" placeholder="例如：reader_01" required>
+          </label>
+          <label class="field" for="account-display-name-input" id="display-name-field" hidden>
+            <span class="field-label">显示名称 <small>注册后展示的书架主人</small></span>
+            <input id="account-display-name-input" name="displayName" type="text" maxlength="30" autocomplete="nickname" placeholder="例如：小周">
+          </label>
+          <label class="field" for="account-password-input">
+            <span class="field-label">密码 <small>8–72 位</small></span>
+            <input id="account-password-input" name="password" type="password" maxlength="72" autocomplete="current-password" placeholder="至少 8 位" required>
+          </label>
+          <p class="account-error" id="account-error" role="alert"></p>
+          <button class="btn btn-primary account-submit" id="account-submit" type="submit">登录并同步</button>
+          <p class="account-offline-link"><button class="link-btn" id="use-offline-btn" type="button">先不登录，继续离线使用</button></p>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

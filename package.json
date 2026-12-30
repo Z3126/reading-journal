@@ -1,0 +1,15 @@
+{
+  "name": "reading-journal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "页间：个人阅读记录、本地 EPUB 数字阅览室与可选云端同步",
+  "scripts": {
+    "test": "node tests/e2e.cjs",
+    "test:reader": "node tests/reader.cjs",
+    "test:all": "node tests/e2e.cjs && node tests/reader.cjs"
+  },
+  "devDependencies": {
+    "epubjs": "^0.3.93",
+    "playwright-core": "1.56.1"
+  }
+}
