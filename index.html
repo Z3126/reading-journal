@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="页间：记录想读、在读与已读，也可以在数字阅览室直接翻开公版 EPUB，留下阅读进度与摘录。">
   <meta name="theme-color" content="#F2F4EA">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http: https:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>页间 · 我的阅读记录</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/tokens.css">
@@ -61,6 +62,17 @@
         </button>
       </div>
     </header>
+
+    <section class="api-trust-bar" id="api-trust-bar" role="alert" aria-labelledby="api-trust-title" hidden>
+      <div>
+        <strong id="api-trust-title">这个链接想连接另一个云端后端</strong>
+        <p>后端地址：<code id="api-trust-origin"></code>。在你确认前，页面保持离线，不会访问或保存这个地址。</p>
+      </div>
+      <div class="api-trust-actions">
+        <button class="btn btn-quiet" id="api-trust-reject" type="button">保持离线</button>
+        <button class="btn btn-primary" id="api-trust-accept" type="button">信任并连接</button>
+      </div>
+    </section>
 
     <main>
       <section class="hero" aria-labelledby="hero-title">
@@ -533,6 +545,7 @@
         </button>
       </header>
       <div class="form-body account-body">
+        <p class="account-origin" id="account-origin" hidden></p>
         <div class="account-signed-in" id="account-signed-in" hidden>
           <span class="account-avatar" id="account-avatar" aria-hidden="true">读</span>
           <div>

@@ -5,7 +5,46 @@
 (function (global) {
   "use strict";
 
+  // 云端 → 本机回流（纯函数，不读写存储，便于单独测试）：
+  // 1. 本机已有同 id 的书：它是这本云端书的镜像，用云端的当前状态刷新它；
+  // 2. 本机已有同书名、同作者的独立记录：保留本机记录，不合并、不覆盖；
+  // 3. 本机没有的云端书：整本追加到本机书架。
+  function mergeCloudIntoLocal(existing, incoming) {
+    const result = existing.map(function (book) {
+      return Object.assign({}, book);
+    });
+    const indexById = new Map();
+    result.forEach(function (book, index) {
+      indexById.set(book.id, index);
+    });
+    let added = 0;
+    let updated = 0;
+    let kept = 0;
+    incoming.forEach(function (rawCloudBook) {
+      if (!rawCloudBook || typeof rawCloudBook !== "object" || !rawCloudBook.id) return;
+      const cloudBook = Object.assign({}, rawCloudBook);
+      if (indexById.has(cloudBook.id)) {
+        const index = indexById.get(cloudBook.id);
+        result[index] = cloudBook;
+        updated += 1;
+        return;
+      }
+      const natural = result.find(function (book) {
+        return book.title === cloudBook.title && book.author === cloudBook.author;
+      });
+      if (natural) {
+        kept += 1;
+        return;
+      }
+      indexById.set(cloudBook.id, result.length);
+      result.push(cloudBook);
+      added += 1;
+    });
+    return { books: result, added: added, updated: updated, kept: kept };
+  }
+
   global.YejianLibraryStore = Object.freeze({
+    mergeCloudIntoLocal: mergeCloudIntoLocal,
     create: function () {
       const STORAGE_KEY = "yejian-library-v1";
       const IMPORT_BACKUP_KEY = STORAGE_KEY + "-import-backup";
@@ -450,6 +489,35 @@
         };
       }
 
+      function pullCloudToLocal(cloudBooks) {
+        const snapshot = readLocalLibrarySnapshot();
+        if (!snapshot.ok) {
+          return {
+            ok: false,
+            added: 0,
+            updated: 0,
+            kept: 0,
+            saved: false,
+            message: snapshot.message,
+          };
+        }
+        const merged = mergeCloudIntoLocal(
+          snapshot.books,
+          Array.isArray(cloudBooks) ? cloudBooks : [],
+        );
+        if (merged.added === 0 && merged.updated === 0) {
+          return { ok: true, added: 0, updated: 0, kept: merged.kept, saved: true };
+        }
+        const saved = persist(merged.books);
+        return {
+          ok: saved,
+          added: merged.added,
+          updated: merged.updated,
+          kept: merged.kept,
+          saved: saved,
+        };
+      }
+
       return {
         STORAGE_KEY: STORAGE_KEY,
         IMPORT_BACKUP_KEY: IMPORT_BACKUP_KEY,
@@ -473,9 +541,15 @@
         parseImportText: parseImportText,
         mergeImportedBooks: mergeImportedBooks,
         readLocalLibrarySnapshot: readLocalLibrarySnapshot,
+        mergeCloudIntoLocal: mergeCloudIntoLocal,
+        pullCloudToLocal: pullCloudToLocal,
         cloudBookPayload: cloudBookPayload,
         getStartupNotice: getStartupNotice,
       };
     },
   });
+
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { mergeCloudIntoLocal: mergeCloudIntoLocal };
+  }
 })(typeof window !== "undefined" ? window : globalThis);

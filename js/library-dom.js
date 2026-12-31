@@ -69,6 +69,11 @@
       const accountError = document.getElementById("account-error");
       const accountSubmitBtn = document.getElementById("account-submit");
       const useOfflineBtn = document.getElementById("use-offline-btn");
+      const accountOrigin = document.getElementById("account-origin");
+      const apiTrustBar = document.getElementById("api-trust-bar");
+      const apiTrustOrigin = document.getElementById("api-trust-origin");
+      const apiTrustAccept = document.getElementById("api-trust-accept");
+      const apiTrustReject = document.getElementById("api-trust-reject");
 
       const exportBooksBtn = document.getElementById("export-books-btn");
       const importBooksBtn = document.getElementById("import-books-btn");
@@ -157,6 +162,11 @@
         accountError: accountError,
         accountSubmitBtn: accountSubmitBtn,
         useOfflineBtn: useOfflineBtn,
+        accountOrigin: accountOrigin,
+        apiTrustBar: apiTrustBar,
+        apiTrustOrigin: apiTrustOrigin,
+        apiTrustAccept: apiTrustAccept,
+        apiTrustReject: apiTrustReject,
         exportBooksBtn: exportBooksBtn,
         importBooksBtn: importBooksBtn,
         importFileInput: importFileInput,

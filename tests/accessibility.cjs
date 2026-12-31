@@ -2,7 +2,7 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const { launchChromium } = require("./browser.cjs");
+const { launchBrowser } = require("./browser.cjs");
 const AxeBuilder = require("@axe-core/playwright").default;
 
 const siteDir = path.resolve(__dirname, "..");
@@ -74,7 +74,7 @@ async function scan(page, label) {
 async function main() {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const baseUrl = "http://127.0.0.1:" + server.address().port + "/";
-  const browser = await launchChromium();
+  const browser = await launchBrowser();
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();

@@ -11,10 +11,14 @@ permissions:
 
 jobs:
   browser-tests:
-    name: Offline browser acceptance
+    name: Offline browser acceptance (${{ matrix.browser }})
     # Playwright 1.56.1's dependency matrix does not include every newer Ubuntu release.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     steps:
       - uses: actions/checkout@v4
 
@@ -31,10 +35,15 @@ jobs:
           npm run lint
           npm run format:check
 
-      - name: Install Playwright Chromium with system libraries
-        run: npx playwright install --with-deps chromium
+      - name: Verify vendored runtime libraries
+        run: npm run verify:vendor
+
+      - name: Install Playwright ${{ matrix.browser }} with system libraries
+        run: npx playwright install --with-deps ${{ matrix.browser }}
 
       - name: Run offline browser acceptance
+        env:
+          BROWSER: ${{ matrix.browser }}
         run: npm run test:all
 
   cloud-contract:

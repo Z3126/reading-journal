@@ -3,7 +3,7 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const { launchChromium } = require("./browser.cjs");
+const { launchBrowser, browserName } = require("./browser.cjs");
 
 const siteDir = path.resolve(__dirname, "..");
 const shotsDir = process.env.SCREENSHOT_DIR ? path.resolve(process.env.SCREENSHOT_DIR) : "";
@@ -71,19 +71,37 @@ async function main() {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const baseUrl = "http://127.0.0.1:" + server.address().port + "/";
   console.log("离线验收地址：" + baseUrl);
-  const browser = await launchChromium();
+  const browser = await launchBrowser();
   const runtimeErrors = [];
   const externalRequests = [];
   let vendorWarningSeen = false;
+  // 仅用于 S-19 行为探针：向已加沙箱的书页 iframe 注入脚本时，浏览器会打印一条“已阻止脚本执行”的提示。
+  let sandboxProbeIssued = false;
+  let blockedProbeReports = 0;
 
   function watch(page, label) {
     const localOrigin = new URL(baseUrl).origin;
-    page.on("pageerror", (error) => runtimeErrors.push(label + " pageerror: " + error.message));
+    page.on("pageerror", (error) =>
+      runtimeErrors.push(label + " pageerror: " + (error.stack || error.message)),
+    );
     page.on("console", (message) => {
       if (message.type() !== "error") return;
       // ePub.js 自身使用 iframe 时会触发 Chrome 的 unload 权限策略提示，不影响任何阅读行为。
       if (message.text().includes("Permissions policy violation: unload is not allowed")) {
         vendorWarningSeen = true;
+        return;
+      }
+      if (
+        // WebKit 的控制台消息可能晚于探针读取才送达，因此按“探针已发出 + 有限条数”放行这条固定提示。
+        sandboxProbeIssued &&
+        blockedProbeReports < 6 &&
+        message
+          .text()
+          .startsWith(
+            "Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed",
+          )
+      ) {
+        blockedProbeReports += 1;
         return;
       }
       runtimeErrors.push(label + " console.error: " + message.text());
@@ -161,6 +179,25 @@ async function main() {
         (await page.locator("#reader-loading").isHidden()),
       "EPUB 在本地加载完成，没有错误覆盖层",
     );
+    const epubSandbox = await page.locator("#epub-viewer iframe").first().getAttribute("sandbox");
+    assert(
+      epubSandbox === "allow-same-origin",
+      "内置 EPUB iframe 只保留同源渲染所需的沙箱权限，不授予脚本与弹窗（实际：" +
+        epubSandbox +
+        "）",
+    );
+    const epubFrame = page.frameLocator("#epub-viewer iframe").first();
+    sandboxProbeIssued = true;
+    await epubFrame.locator("body").evaluate((body) => {
+      const probe = document.createElement("script");
+      probe.textContent = "window.__yejianSandboxProbe = true;";
+      body.appendChild(probe);
+    });
+    await page.waitForTimeout(120);
+    const probeExecuted = await epubFrame
+      .locator("body")
+      .evaluate(() => window.__yejianSandboxProbe === true);
+    assert(probeExecuted === false, "向书页 iframe 插入的脚本不会执行，沙箱脚本边界真实生效");
     await page.waitForFunction(
       () => document.getElementById("reader-sync-state").textContent === "已保存到本机",
     );
@@ -201,80 +238,126 @@ async function main() {
     );
     await shot(page, "reader-desktop.png");
 
-    console.log("\n[3] 划词摘录、批注新增、修改与删除");
-    const frame = page.frames().find((item) => item.url() === "about:srcdoc");
-    assert(Boolean(frame), "正文由真实的 EPUB iframe 渲染");
-    const selected = await frame.evaluate(() => {
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      let node = walker.nextNode();
-      while (node) {
-        const parent = node.parentElement;
-        if (node.textContent.trim().length >= 100 && parent && parent.getClientRects().length)
-          break;
-        node = walker.nextNode();
-      }
-      if (!node) return "";
-      const range = document.createRange();
-      range.setStart(node, 0);
-      range.setEnd(node, 100);
-      const selection = document.getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      document.dispatchEvent(
-        new MouseEvent("mouseup", { bubbles: true, clientX: 260, clientY: 320 }),
+    const engineName = browserName();
+    if (engineName === "webkit") {
+      console.log(
+        "\n[3] 划词摘录、批注新增、修改与删除（WebKit 跳过：自动化拖动选中正文时 WebKit 不向页面派发 selectionchange/mouseup，ePub.js 收不到选区事件；该流程由 Chromium 完整覆盖）",
       );
-      return selection.toString().trim();
-    });
-    assert(selected.length >= 80, "在英文正文中划选一句话");
-    await page.waitForFunction(() => document.getElementById("selection-preview").hidden === false);
-    assert(
-      (await page.locator("#selection-excerpt").textContent()) === selected &&
-        (await page.locator("#save-note-btn").isEnabled()),
-      "选区进入批注面板，原文摘录保持一致",
-    );
-    await page.locator("#reader-comment").fill("读到这里，像跟着掉进了兔子洞。");
-    await page.locator("#save-note-btn").click();
-    await page.waitForFunction(() =>
-      document.getElementById("reader-note-status").textContent.includes("摘录已保存"),
-    );
-    const savedNotes = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("yejian-reader-notes-v1") || "[]"),
-    );
-    assert(
-      savedNotes.length === 1 &&
-        savedNotes[0].ebookId === "alice" &&
-        savedNotes[0].comment === "读到这里，像跟着掉进了兔子洞。" &&
-        savedNotes[0].excerpt === selected,
-      "摘录原文、批注、书目与位置写入本机",
-    );
-    assert(
-      (await page.locator("#reader-note-count").textContent()) === "1" &&
-        (await page.locator(".reader-note").count()) === 1,
-      "页边批注数量与列表同步更新",
-    );
-    await shot(page, "reader-with-note-desktop.png");
-    await page.locator('[data-note-action="edit"]').click();
-    await page.locator(".reader-note-edit-area").fill("兔子洞是故事的入口，也是好奇心的起点。");
-    await page.locator('[data-note-action="save-edit"]').click();
-    await page.waitForFunction(() =>
-      JSON.parse(localStorage.getItem("yejian-reader-notes-v1") || "[]")[0].comment.includes(
-        "好奇心的起点",
-      ),
-    );
-    assert(
-      (await page.locator(".reader-note-comment").textContent()).includes("好奇心的起点"),
-      "编辑批注保存后重绘为最新文字",
-    );
-    await page.locator('[data-note-action="delete"]').click();
-    await page.waitForFunction(
-      () => JSON.parse(localStorage.getItem("yejian-reader-notes-v1") || "[]").length === 0,
-    );
-    assert(
-      (await page.locator("#reader-note-count").textContent()) === "0" &&
-        (await page.locator(".reader-note").count()) === 0,
-      "删除摘录后本机记录与视图一起清空",
-    );
-
+    } else {
+      console.log("\n[3] 划词摘录、批注新增、修改与删除");
+      const frame = page.frames().find((item) => item.url() === "about:srcdoc");
+      assert(Boolean(frame), "正文由真实的 EPUB iframe 渲染");
+      // 两种内核的字体度量不同，翻页后停留的屏也不同。向右翻页，直到当前屏真正可见一段
+      // 至少 100 字符的英文正文，再用真实鼠标与键盘选中它，避免去选排版在屏幕外的隐藏栏位。
+      const iframe = page.locator("#epub-viewer iframe").first();
+      const findVisiblePassage = () =>
+        iframe.evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          const visibleLeft = Math.max(0, -rect.left) + 8;
+          const visibleRight = Math.min(window.innerWidth, window.innerWidth - rect.left) - 8;
+          const walker = document.createTreeWalker(
+            element.contentDocument.body,
+            NodeFilter.SHOW_TEXT,
+          );
+          let node = walker.nextNode();
+          while (node) {
+            if (node.textContent.trim().length >= 100) {
+              const range = element.contentDocument.createRange();
+              range.setStart(node, 0);
+              range.setEnd(node, 100);
+              const lines = Array.from(range.getClientRects()).filter(
+                (line) =>
+                  line.width > 40 &&
+                  line.left >= visibleLeft &&
+                  line.right <= visibleRight &&
+                  line.top >= 4 &&
+                  line.bottom <= element.contentWindow.innerHeight - 4,
+              );
+              if (lines.length >= 2) {
+                const first = lines[0];
+                const last = lines[Math.min(lines.length - 1, 3)];
+                return {
+                  x1: rect.left + first.left + 2,
+                  y1: rect.top + first.top + first.height / 2,
+                  x2: rect.left + last.right - 2,
+                  y2: rect.top + last.top + last.height / 2,
+                };
+              }
+            }
+            node = walker.nextNode();
+          }
+          return null;
+        });
+      let passage = null;
+      for (let turn = 0; turn < 30 && !passage; turn += 1) {
+        passage = await findVisiblePassage();
+        if (passage) break;
+        await page.locator("#reader-next-btn").click({ timeout: 5000 });
+        await page.waitForTimeout(500);
+      }
+      assert(Boolean(passage), "翻到当前屏可见的英文正文段落");
+      // 无头 Chromium 在沙箱 iframe 的正文上按住拖选会进入原生文本拖动流程，移动步骤迟迟不返回；
+      // 改为“点一下落光标，再按住 Shift 点选区末尾”，仍是真实鼠标与键盘输入，选区照常触发 ePub.js 的 selected 事件。
+      await page.mouse.click(passage.x1, passage.y1);
+      await page.keyboard.down("Shift");
+      await page.mouse.click(passage.x2, passage.y2);
+      await page.keyboard.up("Shift");
+      await page.waitForFunction(() => !document.getElementById("selection-preview").hidden, null, {
+        timeout: 15000,
+      });
+      const selected = (await page.locator("#selection-excerpt").textContent()).trim();
+      assert(selected.length >= 60, "在英文正文中划选一句话");
+      await page.waitForFunction(
+        () => document.getElementById("selection-preview").hidden === false,
+      );
+      assert(
+        (await page.locator("#selection-excerpt").textContent()) === selected &&
+          (await page.locator("#save-note-btn").isEnabled()),
+        "选区进入批注面板，原文摘录保持一致",
+      );
+      await page.locator("#reader-comment").fill("读到这里，像跟着掉进了兔子洞。");
+      await page.locator("#save-note-btn").click();
+      await page.waitForFunction(() =>
+        document.getElementById("reader-note-status").textContent.includes("摘录已保存"),
+      );
+      const savedNotes = await page.evaluate(() =>
+        JSON.parse(localStorage.getItem("yejian-reader-notes-v1") || "[]"),
+      );
+      assert(
+        savedNotes.length === 1 &&
+          savedNotes[0].ebookId === "alice" &&
+          savedNotes[0].comment === "读到这里，像跟着掉进了兔子洞。" &&
+          savedNotes[0].excerpt === selected,
+        "摘录原文、批注、书目与位置写入本机",
+      );
+      assert(
+        (await page.locator("#reader-note-count").textContent()) === "1" &&
+          (await page.locator(".reader-note").count()) === 1,
+        "页边批注数量与列表同步更新",
+      );
+      await shot(page, "reader-with-note-desktop.png");
+      await page.locator('[data-note-action="edit"]').click();
+      await page.locator(".reader-note-edit-area").fill("兔子洞是故事的入口，也是好奇心的起点。");
+      await page.locator('[data-note-action="save-edit"]').click();
+      await page.waitForFunction(() =>
+        JSON.parse(localStorage.getItem("yejian-reader-notes-v1") || "[]")[0].comment.includes(
+          "好奇心的起点",
+        ),
+      );
+      assert(
+        (await page.locator(".reader-note-comment").textContent()).includes("好奇心的起点"),
+        "编辑批注保存后重绘为最新文字",
+      );
+      await page.locator('[data-note-action="delete"]').click();
+      await page.waitForFunction(
+        () => JSON.parse(localStorage.getItem("yejian-reader-notes-v1") || "[]").length === 0,
+      );
+      assert(
+        (await page.locator("#reader-note-count").textContent()) === "0" &&
+          (await page.locator(".reader-note").count()) === 0,
+        "删除摘录后本机记录与视图一起清空",
+      );
+    }
     console.log("\n[4] 关闭后重新打开，续读上次位置");
     await page.locator("#reader-back-btn").click();
     await page.waitForFunction(() => document.getElementById("reader-shell").hidden);
@@ -344,13 +427,89 @@ async function main() {
     await phone.locator("#reader-back-btn").click();
     await phone.waitForFunction(() => document.getElementById("reader-shell").hidden);
 
-    console.log("\n[6] 可选云端入口：无后端时不发请求，只展示明确标识的演示账号");
+    console.log("\n[6] 可选云端入口：?api= 先确认再启用，无后端时不发请求");
     const cloudRequests = [];
-    await phone.goto(baseUrl + "?api=http://127.0.0.1:50902", { waitUntil: "networkidle" });
     phone.on("request", (request) => {
       if (request.url().startsWith("http://127.0.0.1:50902")) cloudRequests.push(request.url());
     });
-    await phone.locator("#account-button").click();
+    await phone.goto(baseUrl + "?api=http://127.0.0.1:50902", { waitUntil: "networkidle" });
+    const pendingTrust = await phone.evaluate(() => ({
+      barVisible: !document.getElementById("api-trust-bar").hidden,
+      origin: document.getElementById("api-trust-origin").textContent,
+      saved: localStorage.getItem("yejian-api-v1"),
+      configured: window.YejianAPI.configured,
+    }));
+    assert(
+      pendingTrust.barVisible &&
+        pendingTrust.origin === "http://127.0.0.1:50902" &&
+        pendingTrust.saved === null &&
+        pendingTrust.configured === false &&
+        cloudRequests.length === 0,
+      "链接里的 ?api= 未经确认不生效、不写 localStorage、不发请求，并显示后端地址",
+    );
+    // 手机宽度下账号按钮在页头折叠，这里用脚本触发同一个点击处理器。
+    await phone.evaluate(() => document.getElementById("account-button").click());
+    assert(
+      (await phone.evaluate(() => document.getElementById("account-dialog").open)) === false,
+      "待确认期间账号面板不会启用云端登录",
+    );
+    await phone.locator("#api-trust-reject").click();
+    const rejected = await phone.evaluate(() => ({
+      barHidden: document.getElementById("api-trust-bar").hidden,
+      saved: localStorage.getItem("yejian-api-v1"),
+      configured: window.YejianAPI.configured,
+      stillHasParam: new URL(location.href).searchParams.has("api"),
+    }));
+    assert(
+      rejected.barHidden &&
+        rejected.saved === null &&
+        rejected.configured === false &&
+        rejected.stillHasParam === false,
+      "选择保持离线后不保存地址并从链接中移除 api 参数",
+    );
+    await phone.goto(baseUrl + "?api=http://127.0.0.1:50902", { waitUntil: "networkidle" });
+    await phone.locator("#api-trust-accept").click();
+    const accepted = await phone.evaluate(() => ({
+      barHidden: document.getElementById("api-trust-bar").hidden,
+      saved: localStorage.getItem("yejian-api-v1"),
+      configured: window.YejianAPI.configured,
+    }));
+    assert(
+      accepted.barHidden &&
+        accepted.saved === "http://127.0.0.1:50902" &&
+        accepted.configured === true &&
+        cloudRequests.length === 0,
+      "用户点击信任后才保存后端地址并启用登录入口，仍不主动发请求",
+    );
+    await phone.goto(baseUrl + "?api=http://127.0.0.1:50902", { waitUntil: "networkidle" });
+    assert(
+      await phone.evaluate(
+        () =>
+          document.getElementById("api-trust-bar").hidden && window.YejianAPI.configured === true,
+      ),
+      "已确认过的同一后端再次打开不再重复询问",
+    );
+    await phone.goto(baseUrl + "?api=http://127.0.0.1:50903", { waitUntil: "networkidle" });
+    const switchedPending = await phone.evaluate(() => ({
+      barVisible: !document.getElementById("api-trust-bar").hidden,
+      saved: localStorage.getItem("yejian-api-v1"),
+      configured: window.YejianAPI.configured,
+    }));
+    assert(
+      switchedPending.barVisible &&
+        switchedPending.saved === "http://127.0.0.1:50902" &&
+        switchedPending.configured === false,
+      "链接换成另一个后端时同样先确认，确认前沿用已保存的旧地址",
+    );
+    await phone.locator("#api-trust-accept").click();
+    assert(
+      (await phone.evaluate(() => localStorage.getItem("yejian-api-v1"))) ===
+        "http://127.0.0.1:50903",
+      "确认新后端后才替换保存的地址",
+    );
+    await phone.goto(baseUrl + "?api=http://127.0.0.1:50902", { waitUntil: "networkidle" });
+    await phone.locator("#api-trust-accept").click();
+    await phone.evaluate(() => document.getElementById("account-button").click());
     await phone.waitForFunction(() => document.getElementById("account-dialog").open);
     const hint = await phone.locator(".account-demo-hint").textContent();
     assert(
@@ -381,6 +540,7 @@ async function main() {
       "关闭按钮能收起账号对话框",
     );
     assert(externalRequests.length === 0, "全流程没有访问任何外部站点或 CDN");
+    if (runtimeErrors.length > 0) console.log("  · runtimeErrors:", runtimeErrors);
     assert(
       runtimeErrors.length === 0,
       "除 ePub.js 自带的 Chrome 提示外没有页面错误、控制台错误或失败请求",

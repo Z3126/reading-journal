@@ -78,10 +78,31 @@
             API.configured ? "本机离线模式，打开登录或注册窗口" : "本机离线模式",
           );
         }
+        if (dom.accountOrigin) {
+          const originText = API.configured
+            ? API.base
+            : typeof API.getPendingBase === "function"
+              ? API.getPendingBase()
+              : "";
+          dom.accountOrigin.hidden = !originText;
+          dom.accountOrigin.textContent = "";
+          if (originText) {
+            dom.accountOrigin.append("云端后端：");
+            const code = document.createElement("code");
+            code.textContent = originText;
+            dom.accountOrigin.append(code);
+            if (!API.configured) dom.accountOrigin.append("（等待你确认，尚未启用）");
+          }
+        }
       }
 
       function openAccount() {
         if (!API.configured) {
+          const pending = typeof API.getPendingBase === "function" ? API.getPendingBase() : "";
+          if (pending) {
+            ctx.showToast("请先确认是否信任链接里的后端地址（见页面上方），确认后才能登录。");
+            return;
+          }
           ctx.showToast(
             "当前是离线模式。若要登录云端书库，请通过 ?api=http://localhost:8080 打开本页。",
           );
@@ -186,6 +207,8 @@
           const list = await API.getBooks();
           if (seq !== state.cloudLoadSeq || !ctx.isCloudMode()) return false;
           state.books = ctx.normalizeBooks(Array.isArray(list) ? list : []);
+          // 云端 → 本机回流：新增云端独有的书，刷新同 id 的云端镜像，不覆盖本机独立记录。
+          ctx.pullCloudToLocal(state.books);
           return true;
         } catch (error) {
           if (seq !== state.cloudLoadSeq || !ctx.isCloudMode()) return false;
@@ -267,6 +290,7 @@
           if (dom.importDialog.open) dom.importDialog.close();
           if (dom.migrationDialog.open) dom.migrationDialog.close();
           document.documentElement.dataset.yejianMode = "offline";
+          ctx.pullCloudToLocal(state.books);
           state.books = ctx.loadBooks();
           setAccountBusy(false);
           ctx.resetFilters();
@@ -289,6 +313,7 @@
         state.pendingImport = null;
         state.importReadSeq += 1;
         document.documentElement.dataset.yejianMode = "offline";
+        ctx.pullCloudToLocal(state.books);
         state.books = ctx.loadBooks();
         ctx.resetFilters();
         if (dom.bookDialog.open) dom.bookDialog.close();

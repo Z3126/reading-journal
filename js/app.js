@@ -52,6 +52,13 @@
     }, 2800);
   }
 
+  function renderApiTrust() {
+    if (!dom.apiTrustBar) return;
+    const pending = typeof API.getPendingBase === "function" ? API.getPendingBase() : "";
+    dom.apiTrustBar.hidden = !pending;
+    if (pending && dom.apiTrustOrigin) dom.apiTrustOrigin.textContent = pending;
+  }
+
   const ctx = {
     state: state,
     dom: dom,
@@ -69,6 +76,30 @@
   Object.assign(ctx, global.YejianLibraryTransfer.create(ctx));
 
   /* ---------- 事件绑定 ---------- */
+
+  if (dom.apiTrustAccept) {
+    dom.apiTrustAccept.addEventListener("click", function () {
+      if (typeof API.confirmPendingApi !== "function" || !API.confirmPendingApi()) return;
+      renderApiTrust();
+      ctx.renderAccount();
+      ctx.renderMigrationBar();
+      if (API.configured && API.isAuthenticated()) {
+        ctx.activateCloud();
+        showToast("已连接 " + API.base + "。");
+      } else {
+        showToast("已信任 " + API.base + "，可以登录云端书库了。");
+      }
+    });
+  }
+  if (dom.apiTrustReject) {
+    dom.apiTrustReject.addEventListener("click", function () {
+      if (typeof API.rejectPendingApi !== "function") return;
+      API.rejectPendingApi();
+      renderApiTrust();
+      ctx.renderAccount();
+      showToast("已保持离线，未保存这个后端地址。");
+    });
+  }
 
   dom.workspaceTabs.forEach(function (tab) {
     tab.addEventListener("click", function () {
@@ -317,10 +348,13 @@
     buildExportPayload: ctx.buildExportPayload,
     parseImportText: ctx.parseImportText,
     mergeImportedBooks: ctx.mergeImportedBooks,
+    mergeCloudIntoLocal: ctx.mergeCloudIntoLocal,
+    pullCloudToLocal: ctx.pullCloudToLocal,
     readLocalLibrarySnapshot: ctx.readLocalLibrarySnapshot,
     cloudBookPayload: ctx.cloudBookPayload,
   });
   document.documentElement.dataset.yejianMode = "offline";
+  renderApiTrust();
   ctx.render();
   ctx.renderMigrationBar();
   ctx.renderAccount();

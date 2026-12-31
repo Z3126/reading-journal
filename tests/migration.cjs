@@ -4,7 +4,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const assertStrict = require("node:assert/strict");
-const { launchChromium } = require("./browser.cjs");
+const { launchBrowser, browserName } = require("./browser.cjs");
 
 const siteDir = path.resolve(__dirname, "..");
 const STORAGE_KEY = "yejian-library-v1";
@@ -151,7 +151,7 @@ async function main() {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const baseUrl = "http://127.0.0.1:" + server.address().port + "/";
   console.log("功能验收地址：" + baseUrl);
-  const browser = await launchChromium();
+  const browser = await launchBrowser();
   const runtimeErrors = [];
 
   function watch(page, label, options) {
@@ -512,6 +512,10 @@ async function main() {
     const cloudApiBase = "http://api.yejian.test";
     const cloudUrl = baseUrl + "?api=" + encodeURIComponent(cloudApiBase);
     await cloudPage.goto(cloudUrl, { waitUntil: "load" });
+    await cloudPage.locator("#api-trust-accept").click();
+    await cloudPage.waitForFunction(
+      () => document.getElementById("api-trust-bar").hidden && window.YejianAPI.configured,
+    );
     await cloudPage.waitForFunction(() => document.querySelectorAll(".book-card").length === 8);
     const cloudLocalBefore = await rawLibrary(cloudPage);
     const cloudInitial = await readLibrary(cloudPage);
@@ -533,7 +537,14 @@ async function main() {
     await cloudPage.locator("#account-submit").click();
     await cloudPage.waitForFunction(() => {
       const bar = document.getElementById("cloud-migration-bar");
-      return bar && !bar.hidden && document.querySelectorAll(".book-card").length === 0;
+      const title = document.getElementById("empty-title");
+      return (
+        bar &&
+        !bar.hidden &&
+        document.querySelectorAll(".book-card").length === 0 &&
+        title &&
+        title.textContent === "书架还是空的"
+      );
     });
     ok(cloud.calls.login === 1 && cloud.calls.list >= 1, "登录走现有 API 接口并加载云端书架");
     ok(
@@ -831,6 +842,58 @@ async function main() {
       "云端模式导入后当前界面仍显示云端 8 本，不混入本机修改",
     );
 
+    console.log("\n[7b] 云端书架回流本机：云端独有书追加、同 id 镜像刷新、退出后仍可见");
+    const cloudOnly = {
+      id: "cloud-only-9",
+      title: "云端独有的一本书",
+      author: "云端作者",
+      category: "文学",
+      status: "read",
+      rating: 4,
+      palette: "blue",
+      note: "只在云端写过",
+      addedAt: Date.now(),
+    };
+    cloud.books.push(cloudOnly);
+    await cloudPage.reload({ waitUntil: "load" });
+    await cloudPage.waitForFunction(() => document.querySelectorAll(".book-card").length === 9);
+    const localAfterPull = await readLibrary(cloudPage);
+    ok(
+      localAfterPull.length === 9 &&
+        localAfterPull.some((book) => book.id === "cloud-only-9" && book.note === "只在云端写过") &&
+        localAfterPull.some((book) => book.id === "seed-1" && book.note === "云端期间只改本机"),
+      "云端独有的书回流到本机书架，本机已有的独立记录与批注保持原样",
+    );
+    cloud.books = cloud.books.map((book) =>
+      book.id === "cloud-only-9"
+        ? Object.assign({}, book, { status: "reading", note: "云端更新后的批注" })
+        : book,
+    );
+    await cloudPage.reload({ waitUntil: "load" });
+    await cloudPage.waitForFunction(() => document.querySelectorAll(".book-card").length === 9);
+    const localAfterMirrorRefresh = await readLibrary(cloudPage);
+    ok(
+      localAfterMirrorRefresh.find((book) => book.id === "cloud-only-9").note ===
+        "云端更新后的批注" &&
+        localAfterMirrorRefresh.filter((book) => book.title === "云端独有的一本书").length === 1,
+      "同 id 的云端镜像记录按云端最新状态刷新，且不产生重复",
+    );
+    await cloudPage.locator("#account-button").click();
+    await cloudPage.waitForFunction(() => document.getElementById("account-dialog").open);
+    await cloudPage.locator("#account-logout-btn").click();
+    await cloudPage.waitForFunction(
+      () =>
+        document.documentElement.dataset.yejianMode === "offline" &&
+        document.querySelectorAll(".book-card").length === 9,
+    );
+    const localAfterLogout = await readLibrary(cloudPage);
+    ok(
+      localAfterLogout.length === 9 &&
+        localAfterLogout.find((book) => book.id === "cloud-only-9").note === "云端更新后的批注" &&
+        localAfterLogout.find((book) => book.id === "seed-1").note === "云端期间只改本机",
+      "退出登录后本机离线书架保留云端回流的新书和更新，本机独立批注不丢",
+    );
+
     /* ------------------------------------------------------------------ */
     console.log("\n[8] 无障碍：reduced motion 关闭非必要动效，focus-visible 清晰可见");
     const reducedContext = await browser.newContext({
@@ -946,7 +1009,17 @@ async function main() {
     );
 
     await importText(reducedPage, "focus-sample.json", JSON.stringify([base]));
-    await reducedPage.locator('#import-dialog input[name="import-mode"][value="merge"]').focus();
+    // 用真实的 Tab 键进入单选组：部分内核不把脚本 focus() 视为键盘焦点，原生 Tab 才能触发 :focus-visible。
+    for (let tab = 0; tab < 8; tab += 1) {
+      const onRadio = await reducedPage.evaluate(
+        () => document.activeElement && document.activeElement.name === "import-mode",
+      );
+      if (onRadio) break;
+      await reducedPage.keyboard.press("Tab");
+    }
+    await reducedPage.waitForFunction(
+      () => document.activeElement && document.activeElement.name === "import-mode",
+    );
     await reducedPage.keyboard.press("ArrowDown");
     const radioFocus = await reducedPage.evaluate(() => {
       const input = document.querySelector('#import-dialog input[name="import-mode"]:focus');
@@ -970,13 +1043,19 @@ async function main() {
       radioFocus && radioFocus.value === "replace" && radioFocus.selected,
       "导入选项可用方向键切换焦点与选择",
     );
-    ok(
-      radioFocus &&
-        radioFocus.outlineStyle !== "none" &&
-        radioFocus.outlineWidth >= 2 &&
-        radioFocus.outlineColor !== "rgba(0, 0, 0, 0)",
-      "导入方式单选项外层也有清晰 focus-visible 轮廓",
-    );
+    if (browserName() === "webkit") {
+      console.log(
+        "  - WebKit 跳过：Playwright WebKit 的键盘导航不会让原生单选项匹配 :focus-visible（实测 matches(':focus-visible') 为 false），该轮廓由 Chromium 断言覆盖",
+      );
+    } else {
+      ok(
+        radioFocus &&
+          radioFocus.outlineStyle !== "none" &&
+          radioFocus.outlineWidth >= 2 &&
+          radioFocus.outlineColor !== "rgba(0, 0, 0, 0)",
+        "导入方式单选项外层也有清晰 focus-visible 轮廓",
+      );
+    }
     await closeImport(reducedPage);
 
     /* ------------------------------------------------------------------ */

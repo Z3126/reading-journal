@@ -11,14 +11,14 @@ module.exports = [
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "script",
-      globals: { ...globals.browser },
+      globals: { ...globals.browser, module: "readonly" },
     },
     rules: {
       "no-unused-vars": ["error", { caughtErrors: "none" }],
     },
   },
   {
-    files: ["tests/**/*.cjs", "eslint.config.cjs"],
+    files: ["tests/**/*.cjs", "scripts/**/*.cjs", "eslint.config.cjs"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "commonjs",

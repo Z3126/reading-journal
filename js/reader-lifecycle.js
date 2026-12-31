@@ -54,6 +54,26 @@
         nodes.noteCount.textContent = String(state.currentNotes.length);
       }
 
+      // ePub.js 0.3.93 的 Section.destroy() 会把 section.hooks 整个置空。关闭阅读器时若某章节的加载
+      // Promise 尚未返回，它随后执行 this.hooks.content.trigger 会抛 TypeError（WebKit 可复现）。
+      // 销毁前保留一个已清空、不再注入任何内容的钩子壳，让在途加载安静结束，不影响销毁行为。
+      function detachPendingSectionHooks(engine) {
+        const items = engine && engine.spine && engine.spine.spineItems;
+        if (!Array.isArray(items)) return;
+        items.forEach(function (section) {
+          if (!section || !section.hooks || typeof section.destroy !== "function") return;
+          const hooks = section.hooks;
+          const originalDestroy = section.destroy;
+          section.destroy = function () {
+            originalDestroy.call(this);
+            if (hooks.content && typeof hooks.content.clear === "function") hooks.content.clear();
+            if (hooks.serialize && typeof hooks.serialize.clear === "function")
+              hooks.serialize.clear();
+            this.hooks = hooks;
+          };
+        });
+      }
+
       function destroyEngine() {
         ctx.clearHighlights();
         if (state.rendition) {
@@ -66,6 +86,7 @@
         }
         if (state.engine) {
           try {
+            detachPendingSectionHooks(state.engine);
             state.engine.destroy();
           } catch (error) {
             /* already torn down */
@@ -169,6 +190,9 @@
             height: "100%",
             spread: "none",
             minSpreadWidth: 1200,
+            // 内置公版 EPUB 只需要排版与文本选择：不给书内 iframe 执行脚本或弹窗的能力。
+            allowScriptedContent: false,
+            allowPopups: false,
           });
           state.rendition = nextRendition;
           nextRendition.themes.default(ctx.PAPER_THEME);

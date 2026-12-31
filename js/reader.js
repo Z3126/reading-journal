@@ -92,6 +92,8 @@
   function closeReader() {
     if (!state.readerOpen) return;
     ctx.saveProgressNow();
+    // 最后的位置已经提交（或写入本机暂存），关闭后不再保留任何重试计时器。
+    ctx.resetProgressSync();
     const closedBookId = state.currentBookId;
     state.loadToken += 1;
     state.readerOpen = false;

@@ -40,6 +40,11 @@
     }
   }
 
+  // 链接里的 ?api= 只有在用户明确确认后才会生效或写入 localStorage。
+  // 已保存过的同一个地址视为曾经确认过，直接沿用，避免每次打开都重复询问。
+  let base = "";
+  let pendingBase = "";
+
   function resolveBase() {
     const params = new URLSearchParams(global.location.search);
     if (params.has("api")) {
@@ -49,13 +54,16 @@
         return "";
       }
       const normalized = normalizeBase(raw);
-      if (normalized) writeStorage(API_KEY, normalized);
-      return normalized;
+      if (!normalized) return "";
+      const stored = normalizeBase(readStorage(API_KEY) || "");
+      if (stored === normalized) return normalized;
+      pendingBase = normalized;
+      return "";
     }
     return normalizeBase(readStorage(API_KEY) || "");
   }
 
-  const base = resolveBase();
+  base = resolveBase();
 
   class ApiError extends Error {
     constructor(message, status, fields) {
@@ -82,6 +90,38 @@
   }
 
   let session = base ? readSession() : null;
+
+  function getPendingBase() {
+    return pendingBase;
+  }
+
+  function confirmPendingApi() {
+    if (!pendingBase) return false;
+    const nextBase = pendingBase;
+    const previous = normalizeBase(readStorage(API_KEY) || "");
+    pendingBase = "";
+    // 换到新的后端时不能把旧后端的会话令牌带过去。
+    if (previous !== nextBase) {
+      session = null;
+      writeStorage(SESSION_KEY, null);
+    }
+    base = nextBase;
+    writeStorage(API_KEY, nextBase);
+    session = readSession();
+    return true;
+  }
+
+  function rejectPendingApi() {
+    if (!pendingBase) return;
+    pendingBase = "";
+    try {
+      const url = new URL(global.location.href);
+      url.searchParams.delete("api");
+      global.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    } catch (error) {
+      // 地址栏无法修改时仍保持离线，不写入地址。
+    }
+  }
 
   async function request(path, options) {
     if (!base) throw new ApiError("当前是离线模式，没有配置云端地址。", 0);
@@ -167,8 +207,15 @@
   }
 
   const api = {
-    base: base,
-    configured: Boolean(base),
+    get base() {
+      return base;
+    },
+    get configured() {
+      return Boolean(base);
+    },
+    getPendingBase: getPendingBase,
+    confirmPendingApi: confirmPendingApi,
+    rejectPendingApi: rejectPendingApi,
     ApiError: ApiError,
     request: request,
     login: login,

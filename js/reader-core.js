@@ -290,7 +290,10 @@
           progressTimer: 0,
           cloudRetryTimer: 0,
           cloudSaveSeq: 0,
-          cloudSaveChain: Promise.resolve(),
+          cloudSaveInFlight: false,
+          pendingCloudSave: null,
+          cloudSaveAttempt: 0,
+          cloudSaveSession: 0,
           highlightedLocations: new Set(),
           fontSizeLevel: readFontLevel(),
         };

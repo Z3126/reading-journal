@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
-const { launchChromium } = require("./browser.cjs");
+const { launchBrowser } = require("./browser.cjs");
 
 const siteDir = path.resolve(__dirname, "..");
 const jarPath = path.resolve(
@@ -135,10 +135,37 @@ async function main() {
       "后端公开机器可读的 OpenAPI 契约（含认证与分页书目）",
     );
 
-    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const site =
-      "http://127.0.0.1:" + server.address().port + "/?api=" + encodeURIComponent(apiBase);
-    browser = await launchChromium();
+    // 后端默认只放行精确的来源（app.cors.allowed-origins），随机端口会收到 403 预检。
+    // 依次尝试后端默认允许的本地来源，真实浏览器仍从独立的静态服务器发起跨源请求。
+    let siteOrigin = "";
+    for (const candidate of [
+      { host: "127.0.0.1", port: 5173, originHost: "localhost" },
+      { host: "127.0.0.1", port: 3000, originHost: "localhost" },
+      { host: "127.0.0.1", port: 8080, originHost: "localhost" },
+      { host: "127.0.0.1", port: 5500, originHost: "127.0.0.1" },
+    ]) {
+      try {
+        await new Promise((resolve, reject) => {
+          const onError = (error) => reject(error);
+          server.once("error", onError);
+          server.listen(candidate.port, candidate.host, () => {
+            server.off("error", onError);
+            resolve();
+          });
+        });
+        siteOrigin = "http://" + candidate.originHost + ":" + candidate.port;
+        break;
+      } catch (error) {
+        // 端口被占用时尝试下一个后端默认允许的来源
+      }
+    }
+    if (!siteOrigin) {
+      throw new Error(
+        "无法在后端默认允许的本地端口（5173、3000、8080、5500）启动前端静态服务器，请先释放其中一个端口。",
+      );
+    }
+    const site = siteOrigin + "/?api=" + encodeURIComponent(apiBase);
+    browser = await launchBrowser();
     const context = await browser.newContext({
       viewport: { width: 1440, height: 1000 },
       locale: "zh-CN",
@@ -166,6 +193,18 @@ async function main() {
 
     console.log("\n[1] 通过真实账号面板注册读者");
     await page.goto(site, { waitUntil: "load" });
+    const expectedApiOrigin = new URL(apiBase).origin;
+    assert(
+      await page.evaluate(
+        (origin) =>
+          !document.getElementById("api-trust-bar").hidden &&
+          document.getElementById("api-trust-origin").textContent === origin,
+        expectedApiOrigin,
+      ),
+      "真实后端的 ?api= 链接先显示后端 origin 并等待用户确认",
+    );
+    await page.locator("#api-trust-accept").click();
+    await page.waitForFunction(() => window.YejianAPI.configured === true);
     await page.waitForFunction(() => document.querySelectorAll(".book-card").length === 8);
     assert(
       await page.evaluate(() => localStorage.getItem("yejian-library-v1") !== null),
