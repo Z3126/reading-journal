@@ -153,6 +153,9 @@ async function main() {
   console.log("功能验收地址：" + baseUrl);
   const browser = await launchBrowser();
   const runtimeErrors = [];
+  let blockedSandboxScripts = 0;
+  const blockedSandboxNotice =
+    "Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed";
 
   function watch(page, label, options) {
     const settings = options || {};
@@ -161,6 +164,13 @@ async function main() {
       if (message.type() !== "error") return;
       const text = message.text();
       if (text.includes("Permissions policy violation: unload is not allowed")) return;
+      // 书页 iframe 只允许同源排版，不授予脚本权限。浏览器拦截其中的脚本时会打印这条
+      // 提示；它是沙箱生效的预期结果，不能作为应用 JS 错误。Chromium 与 WebKit 的
+      // 上报时机不同：可能出现在首次渲染，也可能稍后出现在已打开阅读器的页面上。
+      if (text.startsWith(blockedSandboxNotice)) {
+        blockedSandboxScripts += 1;
+        return;
+      }
       if (settings.ignoreNetworkErrors && text.includes("Failed to load resource")) return;
       runtimeErrors.push(label + " console.error: " + text);
     });
@@ -1304,6 +1314,11 @@ async function main() {
       "全流程没有 JS 报错或意外 console.error/失败请求" +
         (runtimeErrors.length ? "：" + JSON.stringify(runtimeErrors) : ""),
     );
+    if (blockedSandboxScripts > 0) {
+      console.log(
+        "  ✓ 浏览器拦截了书页沙箱内 " + blockedSandboxScripts + " 条脚本执行提示，未计入应用错误",
+      );
+    }
     console.log("\n新增功能验收通过：共 " + checks + " 项断言。");
   } finally {
     await browser.close();
