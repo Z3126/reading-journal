@@ -254,6 +254,93 @@ button {
   background: var(--paper);
 }
 
+.data-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.data-tool-btn {
+  gap: 6px;
+  padding: 7px 12px;
+  border-color: var(--line-strong);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.data-tool-btn svg {
+  flex: none;
+}
+
+/* 云端模式下的本机书架迁移提示：非模态，不遮挡书架与空状态。 */
+.migration-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 22px;
+  margin: -8px 0 28px;
+  padding: 18px 20px;
+  border: 1.5px solid var(--ink);
+  border-radius: 18px 18px 18px 5px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.55), transparent 55%),
+    #FFF3D6;
+  box-shadow: 4px 4px 0 rgba(23, 53, 45, 0.16);
+}
+
+.migration-copy {
+  min-width: 0;
+}
+
+.migration-kicker {
+  margin: 0 0 3px;
+  color: #A64322;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+}
+
+.migration-bar h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.35;
+}
+
+.migration-bar p:not(.migration-kicker):not(.migration-result) {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.migration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+
+.migration-actions .btn {
+  padding: 8px 14px;
+  font-size: 13.5px;
+}
+
+.migration-result {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 11px;
+  border-top: 1px dashed rgba(23, 53, 45, 0.3);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
 .btn-danger {
   border-color: #76241A;
   background: #A93527;
@@ -1258,6 +1345,7 @@ dialog.modal::backdrop {
 }
 
 .book-modal[open],
+.import-modal[open],
 .confirm-modal[open] {
   animation: modal-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -1591,6 +1679,154 @@ dialog.modal::backdrop {
   border-top: 0;
 }
 
+/* ---------- JSON 备份导入与云端迁移确认 ---------- */
+
+.import-modal {
+  width: min(600px, calc(100vw - 28px));
+  max-height: calc(100dvh - 26px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.import-body {
+  padding-top: 22px;
+  padding-bottom: 20px;
+}
+
+.import-summary {
+  padding: 13px 15px;
+  border-left: 4px solid var(--tangerine);
+  border-radius: 0 12px 12px 0;
+  background: #FFF8E8;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.import-summary:empty {
+  display: none;
+}
+
+.import-cloud-note {
+  margin: 0;
+  padding: 10px 13px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 11px;
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+
+.import-mode-options {
+  display: grid;
+  gap: 9px;
+}
+
+.import-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #FFFFFF;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.import-choice:hover {
+  border-color: var(--line-strong);
+}
+
+.import-choice:has(input:checked) {
+  border-color: var(--forest);
+  background: #F2F9F5;
+}
+
+.import-choice:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.import-choice input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--forest);
+}
+
+.import-choice strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.import-choice strong small {
+  margin-left: 4px;
+  color: var(--forest);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.import-choice em {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-style: normal;
+  line-height: 1.7;
+}
+
+.import-error,
+.migration-error {
+  margin: 0;
+  padding: 10px 13px;
+  border: 1.5px solid #D9A39A;
+  border-radius: 10px;
+  background: #FCE4DE;
+  color: #8B2A20;
+  font-size: 13px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.migration-modal {
+  width: min(500px, calc(100vw - 28px));
+}
+
+.migration-dialog-mark {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 16px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--sun);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 900;
+  box-shadow: 3px 3px 0 var(--tangerine);
+}
+
+.migration-modal .migration-dialog-note {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--tangerine);
+  border-radius: 0 9px 9px 0;
+  background: #FFF8E8;
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.migration-modal .migration-error {
+  margin-top: 12px;
+}
+
 /* ---------- 轻提示 ---------- */
 
 .toast {
@@ -1915,6 +2151,37 @@ dialog.modal::backdrop {
     padding-right: 22px;
   }
 
+  .data-tools {
+    flex: 1 1 100%;
+    gap: 8px;
+  }
+
+  .data-tool-btn {
+    flex: 1 1 0;
+    min-height: 40px;
+    padding: 8px 9px;
+    font-size: 12.5px;
+  }
+
+  .migration-bar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin: -6px 0 24px;
+    padding: 15px 14px;
+  }
+
+  .migration-bar h3 {
+    font-size: 20px;
+  }
+
+  .migration-actions {
+    width: 100%;
+  }
+
+  .migration-actions .btn {
+    flex: 1 1 auto;
+  }
+
   .book-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 32px 19px;
@@ -2073,6 +2340,18 @@ dialog.modal::backdrop {
     padding: 19px 0 23px;
   }
 
+  .import-body {
+    padding: 16px 20px 10px;
+  }
+
+  .import-choice {
+    padding: 10px 11px;
+  }
+
+  .migration-modal {
+    padding: 25px 23px 0;
+  }
+
   .toast {
     bottom: 20px;
     border-radius: 18px;
@@ -2123,8 +2402,12 @@ dialog.modal::backdrop {
 
   .book-card:hover .book-cover,
   .hero-art:hover .spotlight-book,
+  .btn:hover,
   .btn-primary:hover,
-  .btn-danger:hover {
+  .btn-danger:hover,
+  .btn-quiet:hover,
+  .icon-btn:hover,
+  .palette-option:hover .palette-swatch {
     transform: none;
   }
 }

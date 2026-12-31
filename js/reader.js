@@ -7,6 +7,13 @@
   const Library = global.YejianEbooks;
   const PROGRESS_KEY = "yejian-reader-progress-v1";
   const NOTES_KEY = "yejian-reader-notes-v1";
+  const FONT_KEY = "yejian-reader-font-size-v1";
+  const FONT_LEVELS = ["small", "medium", "large"];
+  const FONT_OPTIONS = {
+    small: { label: "小", size: "88%" },
+    medium: { label: "中", size: "100%" },
+    large: { label: "大", size: "118%" }
+  };
   const COMMENT_MAX = 500;
   const EXCERPT_MAX = 1000;
   const LOCATION_MAX = 255;
@@ -67,6 +74,9 @@
     originalTitle: $("reader-original-title"),
     chapterLabel: $("reader-chapter-label"),
     back: $("reader-back-btn"),
+    fontSmaller: $("reader-font-smaller"),
+    fontLarger: $("reader-font-larger"),
+    fontLabel: $("reader-font-label"),
     toggle: $("reader-notes-toggle"),
     noteCount: $("reader-note-count"),
     frame: $("reader-frame"),
@@ -120,6 +130,7 @@
   let cloudSaveSeq = 0;
   let cloudSaveChain = Promise.resolve();
   let highlightedLocations = new Set();
+  let fontSizeLevel = readFontLevel();
 
   function element(tag, className, text) {
     const item = document.createElement(tag);
@@ -186,6 +197,45 @@
     } catch (error) {
       return false;
     }
+  }
+
+  function readFontLevel() {
+    try {
+      const saved = global.localStorage.getItem(FONT_KEY);
+      return FONT_LEVELS.includes(saved) ? saved : "medium";
+    } catch (error) {
+      return "medium";
+    }
+  }
+
+  function saveFontLevel(level) {
+    try {
+      global.localStorage.setItem(FONT_KEY, level);
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function applyRenditionFontSize(target) {
+    if (!target || !target.themes || typeof target.themes.fontSize !== "function") return;
+    target.themes.fontSize(FONT_OPTIONS[fontSizeLevel].size);
+  }
+
+  function updateFontControls() {
+    if (nodes.fontSmaller) nodes.fontSmaller.disabled = fontSizeLevel === "small";
+    if (nodes.fontLarger) nodes.fontLarger.disabled = fontSizeLevel === "large";
+    if (nodes.fontLabel) nodes.fontLabel.textContent = FONT_OPTIONS[fontSizeLevel].label;
+    if (nodes.shell) nodes.shell.dataset.fontSize = fontSizeLevel;
+  }
+
+  function setFontLevel(nextLevel) {
+    if (!FONT_LEVELS.includes(nextLevel) || nextLevel === fontSizeLevel) return;
+    fontSizeLevel = nextLevel;
+    saveFontLevel(fontSizeLevel);
+    // 只改渲染样式，不重新 display，也不改写 CFI 与阅读进度。
+    applyRenditionFontSize(rendition);
+    updateFontControls();
   }
 
   /* ---------- 本机数据与云端对象的统一形状 ---------- */
@@ -583,6 +633,7 @@
       });
       rendition = nextRendition;
       nextRendition.themes.default(PAPER_THEME);
+      applyRenditionFontSize(nextRendition);
       nextRendition.on("relocated", handleRelocated);
       nextRendition.on("selected", handleSelected);
       nextRendition.on("keyup", handleRenditionKeyup);
@@ -1206,6 +1257,18 @@
   });
 
   nodes.back.addEventListener("click", closeReader);
+  if (nodes.fontSmaller) {
+    nodes.fontSmaller.addEventListener("click", function () {
+      const index = FONT_LEVELS.indexOf(fontSizeLevel);
+      if (index > 0) setFontLevel(FONT_LEVELS[index - 1]);
+    });
+  }
+  if (nodes.fontLarger) {
+    nodes.fontLarger.addEventListener("click", function () {
+      const index = FONT_LEVELS.indexOf(fontSizeLevel);
+      if (index < FONT_LEVELS.length - 1) setFontLevel(FONT_LEVELS[index + 1]);
+    });
+  }
   nodes.toggle.addEventListener("click", function () { setNotesOpen(!notesOpen); });
   nodes.notesClose.addEventListener("click", function () {
     setNotesOpen(false);
@@ -1242,4 +1305,5 @@
   // 先渲染本地馆藏，不等待网络；页面进入阅览室后再按需刷新云端数据。
   renderRoom();
   setRoomFootnote();
+  updateFontControls();
 })(window);

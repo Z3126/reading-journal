@@ -132,7 +132,36 @@
               <option value="rating">评分最高</option>
             </select>
           </label>
+
+          <div class="data-tools" role="group" aria-label="备份与迁移书架">
+            <button class="btn btn-quiet data-tool-btn" id="export-books-btn" type="button" title="把当前书架导出为 JSON 文件">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <path d="M12 3.5v11m0 0 4-4m-4 4-4-4M5 17v2.5h14V17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              导出 JSON
+            </button>
+            <button class="btn btn-quiet data-tool-btn" id="import-books-btn" type="button" title="从 JSON 文件恢复或合并书架">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <path d="M12 15.5v-11m0 0 4 4m-4-4-4 4M5 17v2.5h14V17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              导入 JSON
+            </button>
+            <input class="sr-only" id="import-file-input" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+          </div>
         </div>
+
+        <section class="migration-bar" id="cloud-migration-bar" aria-labelledby="cloud-migration-title" hidden>
+          <div class="migration-copy">
+            <p class="migration-kicker">本机书架 · 带到云端</p>
+            <h3 id="cloud-migration-title">把本机书架也带过来？</h3>
+            <p id="cloud-migration-desc">本机有 8 本书，可以合并到当前云端账号。相同书名和作者不会重复新增，本机数据会保留。</p>
+          </div>
+          <div class="migration-actions">
+            <button class="btn btn-primary" id="cloud-migrate-btn" type="button">把本机 8 本合并到云端</button>
+            <button class="btn btn-quiet" id="cloud-migrate-dismiss-btn" type="button">暂不导入</button>
+          </div>
+          <p class="migration-result" id="cloud-migration-result" role="status" aria-live="polite" hidden></p>
+        </section>
 
         <div class="book-grid" id="book-grid"></div>
 
@@ -202,6 +231,11 @@
       </div>
       <div class="reader-top-actions">
         <span class="reader-toggle-label" id="reader-chapter-label"></span>
+        <div class="reader-font-controls" role="group" aria-label="正文字号">
+          <button class="reader-icon-btn reader-font-btn" id="reader-font-smaller" type="button" aria-label="调小正文字号" title="调小字号">A−</button>
+          <span class="reader-font-value" id="reader-font-label" aria-live="polite">中</span>
+          <button class="reader-icon-btn reader-font-btn" id="reader-font-larger" type="button" aria-label="调大正文字号" title="调大字号">A+</button>
+        </div>
         <button class="reader-icon-btn reader-notes-toggle" id="reader-notes-toggle" type="button" aria-expanded="true" aria-controls="reader-notes-panel">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
             <path d="M6 4.5h9l3 3V19.5H6V4.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
@@ -415,6 +449,60 @@
     <div class="modal-actions">
       <button class="btn btn-quiet" id="cancel-delete-btn" type="button">先留着</button>
       <button class="btn btn-danger" id="confirm-delete-btn" type="button">确认删除</button>
+    </div>
+  </dialog>
+
+  <!-- JSON 导入确认 -->
+  <dialog class="modal import-modal" id="import-dialog" aria-labelledby="import-title" aria-describedby="import-desc">
+    <header class="modal-header">
+      <div>
+        <h2 id="import-title">把旧书架接回来</h2>
+        <p id="import-desc">先看清文件里有什么，再决定怎么放进本机书架。</p>
+      </div>
+      <button class="icon-btn" id="close-import-dialog" type="button" aria-label="关闭导入窗口">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <div class="form-body import-body">
+      <div class="import-summary" id="import-summary" role="status" aria-live="polite"></div>
+      <p class="import-cloud-note" id="import-cloud-note" hidden>你正在使用云端书架。导入只会更新本机离线书架，不会改动当前云端账号；退出登录后即可看到导入结果。</p>
+      <fieldset class="field import-mode-field" id="import-mode-field">
+        <legend class="field-label">怎么放进本机书架？</legend>
+        <div class="import-mode-options">
+          <label class="import-choice">
+            <input type="radio" name="import-mode" value="merge" checked>
+            <span>
+              <strong>合并 <small>推荐</small></strong>
+              <em>保留现有书；同 id 的书用文件里的记录更新，其余文件书记追加。</em>
+            </span>
+          </label>
+          <label class="import-choice">
+            <input type="radio" name="import-mode" value="replace">
+            <span>
+              <strong>覆盖</strong>
+              <em>用文件里的书完整替换本机书架。执行前会先备份原来的数据。</em>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+      <p class="import-error" id="import-error" role="alert" hidden></p>
+    </div>
+    <footer class="modal-actions">
+      <button class="btn btn-quiet" id="cancel-import-btn" type="button">取消</button>
+      <button class="btn btn-primary" id="confirm-import-btn" type="button">合并到本机</button>
+    </footer>
+  </dialog>
+
+  <!-- 本机书架迁移到云端的确认 -->
+  <dialog class="modal confirm-modal migration-modal" id="migration-dialog" aria-labelledby="migration-title" aria-describedby="migration-desc">
+    <div class="migration-dialog-mark" aria-hidden="true">迁</div>
+    <h2 id="migration-title">把本机 8 本书合并到云端？</h2>
+    <p id="migration-desc">本机有 8 本书，可以合并到当前云端账号。相同书名和作者不会重复新增，本机数据会保留。</p>
+    <p class="migration-dialog-note">相同的书会用本机记录补齐分类、状态、评分和笔记；云端独有的书不会被删除。</p>
+    <p class="migration-error" id="migration-error" role="alert" hidden></p>
+    <div class="modal-actions">
+      <button class="btn btn-quiet" id="cancel-migration-btn" type="button">暂不导入</button>
+      <button class="btn btn-primary" id="confirm-migration-btn" type="button">合并到云端</button>
     </div>
   </dialog>
 

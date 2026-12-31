@@ -767,6 +767,35 @@ button.storage-pill.is-cloud svg {
   flex: none;
 }
 
+.reader-font-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid rgba(255, 246, 223, 0.16);
+  border-radius: 999px;
+  background: rgba(6, 28, 23, 0.28);
+}
+
+.reader-font-btn {
+  min-width: 36px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-font-value {
+  min-width: 22px;
+  color: var(--room-gold-soft);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .reader-toggle-label {
   max-width: 15em;
   overflow: hidden;
@@ -1929,6 +1958,20 @@ button.storage-pill.is-cloud svg {
     padding: 7px 8px;
   }
 
+  .reader-top-actions {
+    gap: 7px;
+  }
+
+  .reader-font-controls {
+    gap: 2px;
+    padding: 2px;
+  }
+
+  .reader-font-btn {
+    min-width: 32px;
+    padding: 5px 6px;
+  }
+
   .reader-notes-toggle > span:first-of-type {
     display: none;
   }
@@ -2012,7 +2055,13 @@ button.storage-pill.is-cloud svg {
   .ebook-cover,
   .ebook-open-btn,
   .reader-progress-track span,
+  .reader-icon-btn,
+  .reader-turn-btn,
   .workspace-tab {
     transition: none;
+  }
+
+  .reader-turn-btn:active:not(:disabled) {
+    transform: none;
   }
 }
