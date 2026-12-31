@@ -4,7 +4,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { chromium } = require("playwright-core");
+const { launchChromium } = require("./browser.cjs");
 
 const siteDir = path.resolve(__dirname, "..");
 const shotsDir = process.env.SCREENSHOT_DIR ? path.resolve(process.env.SCREENSHOT_DIR) : "";
@@ -65,10 +65,7 @@ async function main() {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const baseUrl = "http://127.0.0.1:" + server.address().port + "/";
   console.log("离线验收地址：" + baseUrl);
-  const browser = await chromium.launch({
-    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" }),
-    headless: true
-  });
+  const browser = await launchChromium();
   const runtimeErrors = [];
   const externalRequests = [];
   let vendorWarningSeen = false;

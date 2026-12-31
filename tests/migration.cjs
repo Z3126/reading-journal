@@ -630,10 +630,21 @@ async function main() {
     await fontPage.waitForFunction(() => document.querySelectorAll(".ebook-item").length === 3);
     await fontPage.locator('button[data-open-ebook="alice"]').click();
     await waitForReaderReady(fontPage);
-    await fontPage.waitForFunction(() => {
-      const raw = JSON.parse(localStorage.getItem("yejian-reader-progress-v1") || "{}");
-      return raw.alice && raw.alice.percentage > 0;
-    });
+    try {
+      await fontPage.waitForFunction(() => {
+        const raw = JSON.parse(localStorage.getItem("yejian-reader-progress-v1") || "{}");
+        return raw.alice && raw.alice.percentage > 0;
+      });
+    } catch (error) {
+      console.log("重开阅读器进度状态：" + JSON.stringify(await fontPage.evaluate(() => ({
+        saved: JSON.parse(localStorage.getItem("yejian-reader-progress-v1") || "{}"),
+        uiPercent: document.getElementById("reader-percent")?.textContent,
+        chapter: document.getElementById("reader-chapter-label")?.textContent,
+        loadingHidden: document.getElementById("reader-loading")?.hidden,
+        sync: document.getElementById("reader-sync-state")?.textContent
+      }))));
+      throw error;
+    }
     ok((await fontPage.locator("#reader-font-label").textContent()) === "小" &&
       (await fontPage.locator("#reader-font-smaller").isDisabled()) &&
       (await fontPage.locator("#reader-font-larger").isEnabled()), "重新打开阅读器后字号按钮与标签恢复「小」");

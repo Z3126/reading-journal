@@ -6,10 +6,13 @@
   "scripts": {
     "test": "node tests/e2e.cjs",
     "test:reader": "node tests/reader.cjs",
-    "test:all": "node tests/e2e.cjs && node tests/reader.cjs"
+    "test:all": "node tests/e2e.cjs && node tests/reader.cjs && node tests/migration.cjs",
+    "test:migration": "node tests/migration.cjs",
+    "test:cloud": "node tests/cloud-e2e.cjs"
   },
   "devDependencies": {
     "epubjs": "^0.3.93",
+    "playwright": "1.56.1",
     "playwright-core": "1.56.1"
   }
 }
