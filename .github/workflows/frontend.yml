@@ -12,7 +12,8 @@ permissions:
 jobs:
   browser-tests:
     name: Offline browser acceptance
-    runs-on: ubuntu-latest
+    # Playwright 1.56.1 的浏览器依赖矩阵不支持 ubuntu-26.04；固定到受支持的 24.04。
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
