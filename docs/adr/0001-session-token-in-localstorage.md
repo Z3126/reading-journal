@@ -1,7 +1,7 @@
 # ADR 0001：可选云端会话的令牌保存在 localStorage
 
 - 状态：已接受
-- 日期：2026-12-27
+- 日期：2026-12-27（2027-01-01 补充缓解措施与残余风险）
 - 适用代码：`js/api.js` 中的 `yejian-session-v1`
 
 ## 背景
@@ -29,3 +29,13 @@
 ## 其他方案的代价
 
 `sessionStorage` 也能避开跨站自动发送，但关闭标签页即失效，不能支持“下次打开继续同步”。`HttpOnly` Cookie 能降低 XSS 读取令牌的风险，却要改变前后端认证与跨域配置，并在不同站点的 Cookie 策略下不稳定；当前选择没有承担这部分复杂度，同时明确记录它的边界。
+
+## 补充：来源确认、CSP 与残余风险
+
+2027-01-01 的整改没有改变令牌的存放位置，而是在同一决定下补了三层缓解：
+
+1. `?api=` 不再静默写入 `localStorage`。地址规范化后先进入内存中的待确认状态，顶部横条与账号弹窗显示将要连接的后端来源（同源保存为路径，跨源保存为 origin）；用户点击“信任并连接”后才保存并启用登录，点击“保持离线”会移除地址栏参数且不写入配置。确认切换到不同后端时，旧后端的会话会被清除，避免把旧令牌发给新地址。
+2. `index.html` 增加 CSP：`script-src 'self'` 不包含 `unsafe-inline` 或 `unsafe-eval`，`object-src 'none'`、`base-uri 'self'`、`form-action 'self'`。为兼容 EPUB.js 向正文 iframe 注入样式和本地 blob/data 资源，`style-src` 仍需 `'unsafe-inline' blob:`，`img-src`/`font-src` 允许 `data:`/`blob:`，`connect-src` 允许任意 http/https 以支持用户填写的后端地址。因此 CSP 能阻断内联脚本注入、插件与基址劫持，但不是完整的数据外带防线；同一来源的 XSS 仍然可以读取 `localStorage` 中的令牌，也可以把数据发往任意 http/https 地址。
+3. 正文 iframe 关闭书内脚本与弹窗（见 README 的脚本边界说明）；当前只加载随仓库分发的三本公版 EPUB，不支持用户导入 EPUB，因此不存在把不可信书稿交给同一来源渲染的入口。
+
+残余风险：令牌仍对同源 JavaScript 可读；后端逐请求校验令牌、过期与撤销，前端 401 时清除会话并退回离线书架。若以后支持用户上传 EPUB、HTML 片段或第三方脚本，或接入高价值账号，应先迁移到后端设置的 `HttpOnly`、`Secure`、`SameSite` Cookie，并配套 CSRF 防护、CORS `credentials` 与会话轮换，而不是继续叠加前端约束。
