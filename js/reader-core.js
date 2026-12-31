@@ -277,6 +277,7 @@
           engine: null,
           rendition: null,
           locationsReady: false,
+          locationsTask: null,
           loadToken: 0,
           notesRevision: 0,
           activeProgress: { ebookId: null, location: "", percentage: 0, updatedAt: 0 },

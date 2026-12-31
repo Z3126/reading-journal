@@ -84,14 +84,24 @@
           }
           state.rendition = null;
         }
-        if (state.engine) {
+        const engine = state.engine;
+        const locationsTask = state.locationsTask;
+        state.engine = null;
+        state.locationsTask = null;
+        const releaseEngine = () => {
+          if (!engine) return;
           try {
-            detachPendingSectionHooks(state.engine);
-            state.engine.destroy();
+            detachPendingSectionHooks(engine);
+            engine.destroy();
           } catch (error) {
             /* already torn down */
           }
-          state.engine = null;
+        };
+        if (engine) {
+          // ePub.js 的 locations.generate() 在书被销毁后仍会继续访问位置数组，产生无人接收的 Promise 拒绝。
+          // 视图已同步移除；引擎本体等这一轮位置生成结束后再销毁，避免关闭阅读器时暴露出该竞态。
+          if (locationsTask) locationsTask.then(releaseEngine, releaseEngine);
+          else releaseEngine();
         }
         nodes.viewer.replaceChildren();
         state.locationsReady = false;
@@ -223,13 +233,17 @@
           refreshProgressFromCurrent();
 
           // 生成全书位置表后，把页码位置换算为可比较的百分比。生成期间不提前覆盖旧进度。
+          const locationsTask = nextEngine.locations.generate(1450);
+          state.locationsTask = locationsTask;
           try {
-            await nextEngine.locations.generate(1450);
+            await locationsTask;
           } catch (error) {
+            if (state.locationsTask === locationsTask) state.locationsTask = null;
             state.locationsReady = true;
             if (token === state.loadToken) refreshProgressFromCurrent(true);
             return;
           }
+          if (state.locationsTask === locationsTask) state.locationsTask = null;
           if (token !== state.loadToken) return;
           state.locationsReady = true;
           refreshProgressFromCurrent();
