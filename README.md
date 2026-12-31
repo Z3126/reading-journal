@@ -1,5 +1,7 @@
 # 页间 · 我的阅读记录
 
+[![frontend-ci](https://github.com/Z3126/reading-journal/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/Z3126/reading-journal/actions/workflows/frontend.yml)
+
 页间是一个个人阅读管理网页：把想读、在读、已读的书放在同一张书架上，记录评分和读书笔记，也可以在浏览器里阅读三本英文公版 EPUB。前端用原生 HTML、CSS 和 JavaScript 写成，没有构建步骤。
 
 在线访问：<https://z3126.github.io/reading-journal/>
@@ -18,11 +20,11 @@
 - 书架保存在 localStorage，同一浏览器的多个标签页通过 `storage` 事件保持同步。存储被禁用或配额不足时给出提示；读到损坏的旧数据会先把原值备份到独立键，再回退到示例藏书。
 - 支持把当前书架导出为带版本号的 JSON 文件（`yejian-books-YYYYMMDD.json`，含书名、作者、分类、状态、评分、笔记与封面色），也可以从自家导出文件或纯书目数组导入。导入逐项校验并按 ID 去重合并（同 ID 更新，其余追加），也可选择覆盖本机书架；写入失败会恢复原值，覆盖前还会在 `yejian-library-v1-import-backup` 留存上一版。无效文件不会改动现有书架。云端模式下可导出当前云书架；导入始终只写本机，不修改云端数据。
 - 登录云端且本机有书时，会显示不遮挡操作的迁移提示条，可在确认框中预览并选择“合并到云端”或暂不迁移。合并以书名和作者匹配：内容一致跳过，有差异则更新云端条目，本地新增的书则创建；不会删除云端已有书目，单本失败可重试，成功后刷新云书架且重复执行结果一致。
-- 支持键盘操作与清晰的 `:focus-visible` 焦点样式；检测到 `prefers-reduced-motion: reduce` 时关闭飞入、翻转等装饰动画和过渡。
+- 支持键盘操作、清晰的 `:focus-visible` 焦点样式与语义化表单；检测到 `prefers-reduced-motion: reduce` 时关闭飞入、翻转等装饰动画和过渡。无障碍回归使用 axe-core，检查范围与已知局限见下文。
 
 ### 数字阅览室
 
-- 内置三本英文公版书：*Alice's Adventures in Wonderland*（Gutenberg #11）、*Pride and Prejudice*（#1342）、*The Adventures of Sherlock Holmes*（#1661）。书籍和脚本随仓库提供，不依赖外部 CDN。
+- 内置三本英文公版书：_Alice's Adventures in Wonderland_（Gutenberg #11）、_Pride and Prejudice_（#1342）、_The Adventures of Sherlock Holmes_（#1661）。书籍和脚本随仓库提供，不依赖外部 CDN。
 - 阅览室列表显示每本书已读到的百分比。进入后正文按分页方式单栏排版，可以按目录跳转章节，也可以上一页、下一页翻页。
 - 键盘 ←、→ 翻页，Esc 关闭；焦点在输入框或笔记编辑区时不会触发翻页。阅读器打开时，Tab 焦点只在阅读器内循环。
 - 在正文中选中一句话，可以写一段不超过 500 字的批注并保存为摘录。摘录列表支持修改批注和删除，摘录原文与位置不变；重新打开书时会恢复已保存的高亮。
@@ -41,20 +43,20 @@
 
 截图由无头 Chrome 在本机离线模式下生成，使用的是仓库自带的示例数据，时间与摘录内容均为演示值。
 
-| 桌面书架 | 数字阅览室 |
-| --- | --- |
+| 桌面书架                                           | 数字阅览室                                               |
+| -------------------------------------------------- | -------------------------------------------------------- |
 | ![桌面书架首页](docs/screenshots/desktop-home.png) | ![数字阅览室](docs/screenshots/reading-room-desktop.png) |
 
-| 桌面阅读器：分页正文与页边批注 |
-| --- |
+| 桌面阅读器：分页正文与页边批注                     |
+| -------------------------------------------------- |
 | ![桌面阅读器](docs/screenshots/reader-desktop.png) |
 
-| 手机书架 | 添加图书 | 手机阅读器 |
-| --- | --- | --- |
+| 手机书架                                      | 添加图书                                              | 手机阅读器                                        |
+| --------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------- |
 | ![手机书架](docs/screenshots/mobile-home.png) | ![添加图书弹窗](docs/screenshots/mobile-add-book.png) | ![手机阅读器](docs/screenshots/reader-mobile.png) |
 
-| 手机数字阅览室 | 云端书架入口 |
-| --- | --- |
+| 手机数字阅览室                                              | 云端书架入口                                     |
+| ----------------------------------------------------------- | ------------------------------------------------ |
 | ![手机数字阅览室](docs/screenshots/reading-room-mobile.png) | ![账号弹窗](docs/screenshots/account-mobile.png) |
 
 <details>
@@ -66,26 +68,26 @@
 
 ## 技术实现
 
-- `index.html` 是单页入口，两个主视图为“我的书架”和“数字阅览室”，另有添加/编辑、删除确认、账号三个 `<dialog>` 弹窗。
-- `js/app.js`：书架状态、示例数据、本地存储、筛选排序、渲染、表单校验、删除确认、账号弹窗，以及离线与云端模式的切换。
+- `index.html` 是单页入口，两个主视图为“我的书架”和“数字阅览室”，另有添加/编辑、删除确认、账号三个 `<dialog>` 弹窗。样式按依赖顺序加载 `css/tokens.css`、`css/styles.css`、`css/workspace.css`。
+- `js/app.js` 是 330 行的薄入口，只装配并启动两个工作区。书架已拆为 `library-dom.js`（DOM 引用）、`library-store.js`（状态与持久化）、`library-view.js`（渲染）、`library-actions.js`（表单与交互）、`library-account.js`（账号）和 `library-transfer.js`（导入导出、云端迁移），全部是经典 IIFE 脚本，无需构建。
 - `js/api.js`：封装 `fetch`。用 `?api=` 配置后端地址，同源地址保存为相对路径，跨源地址保存为 origin，`?api=off` 清除配置；请求使用 `cache: "no-store"`、`credentials: "omit"`，需要认证时带 `Authorization: Bearer <token>`；收到 401 时清理会话并广播 `yejian:unauthorized`。
-- `js/reader.js`：EPUB 渲染、目录、翻页、进度保存与恢复、选区摘录、高亮和批注的增删改。云端模式用 Promise 链串行提交进度，避免翻页过快时旧位置覆盖新位置；加载或保存失败时在界面上显示状态，不会删除本机的离线书架。
+- `js/reader.js` 是 177 行的薄入口，只装配并启动阅读器。`reader-core.js` 负责 EPUB 渲染、目录、翻页与字号，`reader-lifecycle.js` 管理打开与释放，`reader-progress.js` 管理位置、进度与云端串行提交，`reader-notes.js` 管理选区摘录、高亮与批注，`reader-dom.js` 与 `reader-room.js` 分别处理阅读器及阅览室界面。云端模式用 Promise 链串行提交进度，避免翻页过快时旧位置覆盖新位置；加载或保存失败时在界面上显示状态，不会删除本机的离线书架。
 - `js/ebooks.js`：三本内置 EPUB 的书目信息（书名、作者、分类、文件路径、中文简介等）。
-- `css/styles.css` 负责书架界面与基础设计变量；`css/workspace.css` 负责数字阅览室、阅读器、账号弹窗等扩展界面。
+- `css/tokens.css` 是唯一设计令牌来源（颜色、字体、阴影、圆角等）；`css/styles.css` 负责书架界面；`css/workspace.css` 负责数字阅览室、阅读器、账号弹窗等扩展界面。拆分取舍见 [ADR 0002](docs/adr/0002-classic-scripts-without-build.md)。
 - 书目和笔记文字通过 `textContent` 写入页面，不拼接 HTML 字符串。页面没有使用框架，也没有 Service Worker；这里的“离线”指页面打开后数据保存在本机、不需要后端接口。
 
 ### 浏览器里的数据
 
-| localStorage 键 | 内容 |
-| --- | --- |
-| `yejian-library-v1` | 离线书架：书目、状态、评分、笔记 |
-| `yejian-library-v1-unreadable-backup` | 读取失败时备份的原始值 |
-| `yejian-library-v1-import-backup` | 覆盖导入前自动保留的一版本机书架 |
-| `yejian-reader-progress-v1` | 离线阅读进度：EPUB CFI、百分比 |
-| `yejian-reader-notes-v1` | 离线摘录、批注与对应位置 |
-| `yejian-reader-font-size-v1` | 阅读器字号档位：`small`、`medium` 或 `large` |
-| `yejian-api-v1` | 已保存的后端地址（相对路径或 origin） |
-| `yejian-session-v1` | 云端登录令牌、用户信息和过期时间 |
+| localStorage 键                       | 内容                                         |
+| ------------------------------------- | -------------------------------------------- |
+| `yejian-library-v1`                   | 离线书架：书目、状态、评分、笔记             |
+| `yejian-library-v1-unreadable-backup` | 读取失败时备份的原始值                       |
+| `yejian-library-v1-import-backup`     | 覆盖导入前自动保留的一版本机书架             |
+| `yejian-reader-progress-v1`           | 离线阅读进度：EPUB CFI、百分比               |
+| `yejian-reader-notes-v1`              | 离线摘录、批注与对应位置                     |
+| `yejian-reader-font-size-v1`          | 阅读器字号档位：`small`、`medium` 或 `large` |
+| `yejian-api-v1`                       | 已保存的后端地址（相对路径或 origin）        |
+| `yejian-session-v1`                   | 云端登录令牌、用户信息和过期时间             |
 
 离线数据只属于当前浏览器、当前来源（协议、域名和端口）。换浏览器、换设备或换访问地址后看不到原来的离线书架，部署页面与 `http://localhost:5173` 的离线数据也互不相通。
 
@@ -105,13 +107,16 @@ EPUB.js 会在阅读器容器里创建 iframe 来排版正文。测试环境中 
 reading-journal/
 ├── index.html                  单页入口
 ├── css/
-│   ├── styles.css              书架界面与设计变量
+│   ├── tokens.css              共享设计令牌
+│   ├── styles.css              书架界面
 │   └── workspace.css           阅览室、阅读器、账号弹窗
 ├── js/
-│   ├── app.js                  书架逻辑与账号入口
+│   ├── app.js                  薄入口：装配两个工作区
 │   ├── api.js                  云端接口封装
 │   ├── ebooks.js               内置 EPUB 书目信息
-│   └── reader.js               阅读器与摘录批注
+│   ├── library-*.js            书架 DOM、存储、视图、交互、账号、迁移
+│   ├── reader-*.js             阅读器核心、生命周期、进度、批注、阅览室
+│   └── reader.js               薄入口：装配阅读器
 ├── assets/
 │   ├── favicon.svg
 │   ├── ebooks/                 三本英文公版 EPUB
@@ -122,9 +127,14 @@ reading-journal/
 │   ├── reader.cjs              阅读器、摘录与账号入口测试
 │   ├── migration.cjs           导入导出、迁移、无障碍与字号测试
 │   ├── cloud-e2e.cjs           可选的真实后端联调验收
+│   ├── accessibility.cjs       axe-core、键盘焦点与减少动效验收
 │   └── browser.cjs             本地与 CI 共用的浏览器启动策略
 ├── docs/adr/                  架构取舍记录
-├── .github/workflows/frontend.yml  离线浏览器验收 CI
+├── .github/workflows/frontend.yml  离线验收、lint、格式与跨仓库云端契约
+├── eslint.config.cjs          ESLint flat config
+├── .prettierrc.json           Prettier 约定
+├── .husky/pre-commit          lint-staged 本地门禁
+├── CHANGELOG.md               版本与整改记录
 ├── package.json
 ├── LICENSE
 └── README.md
@@ -153,29 +163,37 @@ python -m http.server 5173
 
 ```powershell
 npm install
+npm run lint
+npm run format:check
 npm run test:all
 ```
 
-也可以分开运行：`npm test` 只跑书架测试，`npm run test:reader` 只跑阅读器测试，`npm run test:migration` 只跑增强功能测试。这三组测试不需要后端，会自动启动临时静态服务器和无头 Chromium。建议先执行 `npx playwright install chromium` 安装锁定版本浏览器；脚本也会优先使用 Playwright 浏览器，找不到时可退回本机 Chrome，或用环境变量 `CHROME_PATH` 指定可执行文件。CI 使用 Node.js 20 和 Playwright Chromium。截图输出到系统临时目录，不会写进仓库。
+也可以分开运行：`npm test` 只跑书架测试，`npm run test:reader` 只跑阅读器测试，`npm run test:migration` 只跑增强功能测试，`npm run test:a11y` 只跑无障碍测试。这四组测试不需要后端，会自动启动临时静态服务器和无头 Chromium。建议先执行 `npx playwright install chromium` 安装锁定版本浏览器；脚本也会优先使用 Playwright 浏览器，找不到时可退回本机 Chrome，或用环境变量 `CHROME_PATH` 指定可执行文件。CI 使用 Node.js 20 和 Playwright Chromium。截图输出到系统临时目录，不会写进仓库。
 
 - `tests/e2e.cjs`：桌面和手机视口下的书架主流程，包括首次打开时的示例数据、添加与编辑的校验和持久化、搜索、筛选、排序、删除确认与取消、手机宽度下的布局和触屏添加、空书架、损坏数据回退，以及整轮测试没有 JS 报错、`console.error` 或失败请求。
 - `tests/reader.cjs`：从书架进入阅览室、打开真实 EPUB 后的分页、目录与进度、划词摘录和批注的新增、修改、删除、关闭后重开继续续读、手机宽度布局、无后端时的账号入口与演示账号展示（只检查界面，不发送登录请求）。
 - `tests/migration.cjs`：JSON 导出字段、坏文件与非法字段拒绝、原书架在失败时保持不变、导入导出的跨页面回环、覆盖前备份、按 ID 合并或覆盖、本机迁移到内存模拟云端的幂等与部分失败重试、减少动画偏好、键盘焦点样式、三档字号保持阅读进度与刷新后保留，以及手机布局。
+- `tests/accessibility.cjs`：用 `@axe-core/playwright` 检查默认书架、账号对话框、数字阅览室和打开后的阅读器；另外验证 `:focus-visible` 焦点轮廓和 `prefers-reduced-motion` 下的动效收敛。
 
 当前版本的测试结果（2026-12-31，Node.js + 本机 Chrome 实测）：
 
-| 测试文件 | 断言数 | 结果 |
-| --- | --- | --- |
-| `tests/e2e.cjs` | 104 | 通过 |
-| `tests/reader.cjs` | 31 | 通过 |
-| `tests/migration.cjs` | 134 | 通过 |
-| 合计 | 269 | 通过 |
+| 测试文件                  | 断言数 | 结果 |
+| ------------------------- | ------ | ---- |
+| `tests/e2e.cjs`           | 104    | 通过 |
+| `tests/reader.cjs`        | 31     | 通过 |
+| `tests/migration.cjs`     | 134    | 通过 |
+| `tests/accessibility.cjs` | 8      | 通过 |
+| 离线合计                  | 277    | 通过 |
 
-测试输出里的“断言”按 `check()` 调用计数。阅读器测试会打印一条已知的 ePub.js iframe `unload` 权限策略警告，属于预期输出。
+无障碍的四项 axe 扫描没有 serious/critical 违规；默认书架进一步达到零违规（含 moderate/minor）。其余页面仍有少量不阻塞使用的提示，不能据此宣称整站达到 WCAG AA。阅读器测试会打印一条已知的 ePub.js iframe `unload` 权限策略警告，属于预期输出。
+
+`npm run lint` 使用 ESLint 10 检查全部前端与测试脚本，`npm run format:check` 检查全部 JS、测试、配置、设计令牌与 ADR。`npm install` 会通过 Husky 启用 pre-commit 钩子，对暂存文件运行 lint-staged；如果只克隆了仓库、尚未安装依赖，则钩子尚未启用。这里“本机实测”指当前工作区生成的离线证据，远端 CI 是否同步通过以 GitHub Actions 页面为准。
 
 ### 对接真实 Java 后端（可选）
 
-先在同级仓库 `java-book-manager` 执行 `mvn package`，再在本仓库执行 `npm run test:cloud`。该脚本在系统临时目录启动打包好的 JAR，使用随机端口和独立 H2 文件库，不会访问已有开发数据；它通过真实账号面板注册随机读者，验收注册、云端空书架、新增带评分和笔记的书、保存并恢复 EPUB 阅读进度、退出后旧令牌失效、重新登录后数据仍在、匿名访问私有书目被拒绝，以及请求 `/v3/api-docs` 契约。需要 Java 17 或更高版本，也可用 `BACKEND_JAR` 和 `JAVA_EXE` 指定路径。此测试是联调验收：2026-12-31 实测 **28 项断言通过**，不包含在上面 269 项离线断言里。
+先在同级仓库 `java-book-manager` 执行 `mvn package`，再在本仓库执行 `npm run test:cloud`。该脚本在系统临时目录启动打包好的 JAR，使用随机端口和独立 H2 文件库，不会访问已有开发数据；它通过真实账号面板注册随机读者，验收注册、云端空书架、新增带评分和笔记的书、保存并恢复 EPUB 阅读进度、退出后旧令牌失效、重新登录后数据仍在、匿名访问私有书目被拒绝，以及请求 `/v3/api-docs` 契约。需要 Java 17 或更高版本，也可用 `BACKEND_JAR` 和 `JAVA_EXE` 指定路径。此测试是联调验收：2026-12-31 实测 **28 项断言通过**，不包含在上面 277 项离线断言里。
+
+CI 的 `Cross-repo browser contract` job 会检出后端 `main`、打包 JAR，再运行同一套 28 项浏览器联调，因此后端与前端的最新 `main` 契约会被持续验证。它验证的是本机 Chromium 对真实 JAR 的端到端行为，不是公网部署的云端服务。
 
 ## 已知范围
 
@@ -185,6 +203,8 @@ npm run test:all
 - 云端阅读进度以最后一次提交为准，没有多端冲突合并；演示账号为所有访问者共用。
 - 自动化测试只覆盖本机 Chrome，尚未覆盖其他浏览器和实体手机；手机布局在测试中使用 390px 宽的视口。
 - 后端默认使用本地开发与演示配置；GitHub Pages 只发布前端静态文件。
+- `npm audit --omit=dev` 当前为 0；完整 `npm audit` 对本项目锁定的 `epubjs@0.3.93` 及 `@xmldom/xmldom` 依赖树仍报告 1 个 moderate 和 1 个 high，不能据此宣称依赖零漏洞。它们不涉及账号令牌处理，但仍会随 EPUB 渲染器进入浏览器，需要在升级或替换验证后再消除。
+- 仓库只有 `frontend-ci` 的静态浏览器验收与本地 JAR 契约，不是真实公网账号、云端托管或移动端设备兼容性证明。
 
 ## 第三方资源与许可
 

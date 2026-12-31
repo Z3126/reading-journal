@@ -7,13 +7,26 @@
   <meta name="theme-color" content="#F2F4EA">
   <title>页间 · 我的阅读记录</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/workspace.css">
   <script src="assets/vendor/jszip.min.js" defer></script>
   <script src="assets/vendor/epub.min.js" defer></script>
   <script src="js/ebooks.js" defer></script>
   <script src="js/api.js" defer></script>
+  <script src="js/reader-core.js" defer></script>
+  <script src="js/reader-dom.js" defer></script>
+  <script src="js/reader-room.js" defer></script>
+  <script src="js/reader-lifecycle.js" defer></script>
+  <script src="js/reader-progress.js" defer></script>
+  <script src="js/reader-notes.js" defer></script>
   <script src="js/reader.js" defer></script>
+  <script src="js/library-dom.js" defer></script>
+  <script src="js/library-store.js" defer></script>
+  <script src="js/library-view.js" defer></script>
+  <script src="js/library-actions.js" defer></script>
+  <script src="js/library-account.js" defer></script>
+  <script src="js/library-transfer.js" defer></script>
   <script src="js/app.js" defer></script>
 </head>
 <body>
@@ -21,7 +34,7 @@
 
   <div class="page-shell">
     <header class="site-header">
-      <a class="brand" href="./" aria-label="页间首页">
+      <a class="brand" href="./">
         <span class="brand-mark" aria-hidden="true">页</span>
         <span class="brand-words">
           <span class="brand-name">页间</span>
@@ -176,6 +189,7 @@
       </section>
 
       <section class="reading-room" id="reading-room" aria-labelledby="reading-room-title" hidden>
+        <h1 class="sr-only">数字阅览室</h1>
         <header class="room-intro">
           <div class="room-intro-copy">
             <p class="room-kicker"><span aria-hidden="true"></span>数字阅览室</p>
@@ -232,9 +246,9 @@
       <div class="reader-top-actions">
         <span class="reader-toggle-label" id="reader-chapter-label"></span>
         <div class="reader-font-controls" role="group" aria-label="正文字号">
-          <button class="reader-icon-btn reader-font-btn" id="reader-font-smaller" type="button" aria-label="调小正文字号" title="调小字号">A−</button>
+            <button class="reader-icon-btn reader-font-btn" id="reader-font-smaller" type="button" aria-label="A− 调小正文字号" title="调小字号">A−</button>
           <span class="reader-font-value" id="reader-font-label" aria-live="polite">中</span>
-          <button class="reader-icon-btn reader-font-btn" id="reader-font-larger" type="button" aria-label="调大正文字号" title="调大字号">A+</button>
+            <button class="reader-icon-btn reader-font-btn" id="reader-font-larger" type="button" aria-label="A+ 调大正文字号" title="调大字号">A+</button>
         </div>
         <button class="reader-icon-btn reader-notes-toggle" id="reader-notes-toggle" type="button" aria-expanded="true" aria-controls="reader-notes-panel">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">

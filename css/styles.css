@@ -4,44 +4,6 @@
    仅使用系统字体与 CSS / SVG 图形，无外部依赖。
    ========================================================================== */
 
-:root {
-  --paper: #F2F4EA;
-  --paper-deep: #E7ECDC;
-  --surface: #FFFEF8;
-  --ink: #17352D;
-  --ink-soft: #51675F;
-  --forest: #0E5A4B;
-  --tangerine: #FF704F;
-  --tangerine-deep: #C94422;
-  --sun: #F6CB5B;
-  --sky-active: #E3F0EB;
-  --line: rgba(23, 53, 45, 0.17);
-  --line-strong: rgba(23, 53, 45, 0.28);
-  --font-display: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
-  --font-body: "MiSans", "HarmonyOS Sans SC", "Noto Sans CJK SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
-  --shadow-primary: 3px 3px 0 var(--ink);
-  --focus: #1A57C4;
-
-  /* 六种书封配色，文字与底色保持足够对比度 */
-  --forest-bg: #0E5A4B;
-  --forest-ink: #FFF6DF;
-  --forest-accent: #FFCB69;
-  --tomato-bg: #FF7558;
-  --tomato-ink: #172D27;
-  --tomato-accent: #FFE38F;
-  --mustard-bg: #F5C956;
-  --mustard-ink: #172D27;
-  --mustard-accent: #E65238;
-  --blue-bg: #2A5CCF;
-  --blue-ink: #FFF6DF;
-  --blue-accent: #FFCF6A;
-  --plum-bg: #6E3D7C;
-  --plum-ink: #FFF1DC;
-  --plum-accent: #FFB38A;
-  --sky-bg: #7BC9DD;
-  --sky-ink: #143A42;
-  --sky-accent: #FFF3D0;
-}
 
 *,
 *::before,

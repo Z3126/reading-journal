@@ -19,7 +19,8 @@
       file: "assets/ebooks/alice.epub",
       sourceUrl: "https://www.gutenberg.org/ebooks/11",
       license: "Public domain in the USA",
-      blurb: "跟着一只揣着怀表的白兔掉进兔子洞。在这里，喝一口水会变小，说一句话会惹恼脾气很大的红心王后。"
+      blurb:
+        "跟着一只揣着怀表的白兔掉进兔子洞。在这里，喝一口水会变小，说一句话会惹恼脾气很大的红心王后。",
     },
     {
       id: "pride-prejudice",
@@ -37,7 +38,8 @@
       file: "assets/ebooks/pride-prejudice.epub",
       sourceUrl: "https://www.gutenberg.org/ebooks/1342",
       license: "Public domain in the USA",
-      blurb: "班纳特家的五个女儿、一位不请自来的邻居，还有一桩让人津津乐道的乡间婚事。第一印象可靠吗？"
+      blurb:
+        "班纳特家的五个女儿、一位不请自来的邻居，还有一桩让人津津乐道的乡间婚事。第一印象可靠吗？",
     },
     {
       id: "sherlock-holmes",
@@ -55,8 +57,9 @@
       file: "assets/ebooks/sherlock-holmes.epub",
       sourceUrl: "https://www.gutenberg.org/ebooks/1661",
       license: "Public domain in the USA",
-      blurb: "十二桩写给夏洛克·福尔摩斯的案子。和医生华生一起，在细节里找出那个不容易被看见的答案。"
-    }
+      blurb:
+        "十二桩写给夏洛克·福尔摩斯的案子。和医生华生一起，在细节里找出那个不容易被看见的答案。",
+    },
   ];
 
   global.YejianEbooks = Object.freeze({
@@ -66,9 +69,11 @@
       });
     },
     find: function (id) {
-      return EBOOKS.find(function (book) {
-        return book.id === id;
-      }) || null;
-    }
+      return (
+        EBOOKS.find(function (book) {
+          return book.id === id;
+        }) || null
+      );
+    },
   });
 })(window);

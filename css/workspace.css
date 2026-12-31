@@ -4,17 +4,6 @@
    这里只补充工作区、数字书封、阅读器和账号面板，不改动既有书架组件。
    ========================================================================== */
 
-:root {
-  --room-bg: #143B33;
-  --room-deep: #0B2A24;
-  --room-ink: #FFF6DF;
-  --room-soft: #B8CFC1;
-  --room-muted: #93B3A5;
-  --room-line: rgba(255, 246, 223, 0.15);
-  --room-gold: #F6CB5B;
-  --room-gold-soft: #FFE4A0;
-  --room-clay: #FF8A6A;
-}
 
 [hidden] {
   display: none !important;
@@ -1191,7 +1180,7 @@ button.storage-pill.is-cloud svg {
 
 .reader-comment-count {
   margin-right: auto;
-  color: #687C71;
+  color: #4A5E53;
   font-size: 10.5px;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
@@ -1350,7 +1339,7 @@ button.storage-pill.is-cloud svg {
 
 .reader-note-edit-hint {
   margin: 0 0 5px;
-  color: #687C71;
+  color: #4A5E53;
   font-size: 11px;
   line-height: 1.6;
 }
@@ -1360,7 +1349,7 @@ button.storage-pill.is-cloud svg {
   padding: 20px 14px;
   border: 1px dashed rgba(23, 53, 45, 0.24);
   border-radius: 8px;
-  color: #687C71;
+  color: #4A5E53;
   font-family: var(--font-display);
   font-size: 16px;
   line-height: 1.8;

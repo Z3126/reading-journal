@@ -6,13 +6,37 @@
   "scripts": {
     "test": "node tests/e2e.cjs",
     "test:reader": "node tests/reader.cjs",
-    "test:all": "node tests/e2e.cjs && node tests/reader.cjs && node tests/migration.cjs",
+    "test:all": "node tests/e2e.cjs && node tests/reader.cjs && node tests/migration.cjs && node tests/accessibility.cjs",
     "test:migration": "node tests/migration.cjs",
-    "test:cloud": "node tests/cloud-e2e.cjs"
+    "test:cloud": "node tests/cloud-e2e.cjs",
+    "test:a11y": "node tests/accessibility.cjs",
+    "lint": "eslint js tests eslint.config.cjs --max-warnings=0",
+    "format": "prettier --write \"js/**/*.js\" \"tests/**/*.cjs\" eslint.config.cjs",
+    "format:check": "prettier --check \"js/**/*.js\" \"tests/**/*.cjs\" eslint.config.cjs package.json .prettierrc.json css/tokens.css CHANGELOG.md docs/adr/*.md .github/workflows/*.yml",
+    "prepare": "husky"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
     "epubjs": "^0.3.93",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
     "playwright": "1.56.1",
-    "playwright-core": "1.56.1"
+    "playwright-core": "1.56.1",
+    "prettier": "^3.10.3"
+  },
+  "lint-staged": {
+    "*.{json,md,yml,yaml}": "prettier --write",
+    "js/**/*.js": [
+      "eslint --fix --max-warnings=0",
+      "prettier --write"
+    ],
+    "tests/**/*.cjs": [
+      "eslint --fix --max-warnings=0",
+      "prettier --write"
+    ],
+    "css/tokens.css": "prettier --write"
   }
 }

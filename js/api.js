@@ -24,13 +24,17 @@
   }
 
   function normalizeBase(value) {
-    const trimmed = String(value || "").trim().replace(/\/+$/, "");
+    const trimmed = String(value || "")
+      .trim()
+      .replace(/\/+$/, "");
     if (!trimmed) return "";
     try {
       const url = new URL(trimmed, global.location.href);
       if (url.protocol !== "http:" && url.protocol !== "https:") return "";
       // 同源地址可以只写路径；跨源时保留完整地址。
-      return url.origin === global.location.origin ? url.pathname.replace(/\/+$/, "") || "" : url.origin;
+      return url.origin === global.location.origin
+        ? url.pathname.replace(/\/+$/, "") || ""
+        : url.origin;
     } catch (error) {
       return "";
     }
@@ -83,7 +87,8 @@
     if (!base) throw new ApiError("当前是离线模式，没有配置云端地址。", 0);
     const config = Object.assign({ method: "GET", body: null, auth: true }, options || {});
     const headers = { Accept: "application/json" };
-    if (config.body !== null && config.body !== undefined) headers["Content-Type"] = "application/json";
+    if (config.body !== null && config.body !== undefined)
+      headers["Content-Type"] = "application/json";
     if (config.auth && session && session.token) headers.Authorization = "Bearer " + session.token;
 
     let response;
@@ -91,9 +96,12 @@
       response = await global.fetch(base + path, {
         method: config.method,
         headers: headers,
-        body: config.body === null || config.body === undefined ? undefined : JSON.stringify(config.body),
+        body:
+          config.body === null || config.body === undefined
+            ? undefined
+            : JSON.stringify(config.body),
         credentials: "omit",
-        cache: "no-store"
+        cache: "no-store",
       });
     } catch (error) {
       throw new ApiError("连接不上云端服务。请确认后端已启动，或者继续使用本机离线书架。", 0);
@@ -115,7 +123,10 @@
         writeStorage(SESSION_KEY, null);
         global.dispatchEvent(new CustomEvent("yejian:unauthorized"));
       }
-      const message = data && typeof data.error === "string" ? data.error : "云端服务暂时没能完成这次请求（" + response.status + "）。";
+      const message =
+        data && typeof data.error === "string"
+          ? data.error
+          : "云端服务暂时没能完成这次请求（" + response.status + "）。";
       throw new ApiError(message, response.status, data && data.fields);
     }
     return data;
@@ -131,7 +142,7 @@
     const data = await request("/api/auth/login", {
       method: "POST",
       auth: false,
-      body: { username: username, password: password }
+      body: { username: username, password: password },
     });
     return saveSession(data);
   }
@@ -140,7 +151,7 @@
     const data = await request("/api/auth/register", {
       method: "POST",
       auth: false,
-      body: { username: username, password: password, displayName: displayName }
+      body: { username: username, password: password, displayName: displayName },
     });
     return saveSession(data);
   }
@@ -163,25 +174,52 @@
     login: login,
     register: register,
     logout: logout,
-    getSession: function () { return session; },
-    isAuthenticated: function () { return Boolean(base && session && session.token); },
-    me: function () { return request("/api/auth/me"); },
-    getBooks: function () { return request("/api/books"); },
-    createBook: function (book) { return request("/api/books", { method: "POST", body: book }); },
-    updateBook: function (id, book) { return request("/api/books/" + encodeURIComponent(id), { method: "PUT", body: book }); },
-    deleteBook: function (id) { return request("/api/books/" + encodeURIComponent(id), { method: "DELETE" }); },
-    getEbooks: function () { return request("/api/ebooks", { auth: false }); },
-    getProgress: function () { return request("/api/reader/progress"); },
+    getSession: function () {
+      return session;
+    },
+    isAuthenticated: function () {
+      return Boolean(base && session && session.token);
+    },
+    me: function () {
+      return request("/api/auth/me");
+    },
+    getBooks: function () {
+      return request("/api/books");
+    },
+    createBook: function (book) {
+      return request("/api/books", { method: "POST", body: book });
+    },
+    updateBook: function (id, book) {
+      return request("/api/books/" + encodeURIComponent(id), { method: "PUT", body: book });
+    },
+    deleteBook: function (id) {
+      return request("/api/books/" + encodeURIComponent(id), { method: "DELETE" });
+    },
+    getEbooks: function () {
+      return request("/api/ebooks", { auth: false });
+    },
+    getProgress: function () {
+      return request("/api/reader/progress");
+    },
     saveProgress: function (ebookId, progress) {
-      return request("/api/reader/progress/" + encodeURIComponent(ebookId), { method: "PUT", body: progress });
+      return request("/api/reader/progress/" + encodeURIComponent(ebookId), {
+        method: "PUT",
+        body: progress,
+      });
     },
     getNotes: function (ebookId) {
       const suffix = ebookId ? "?ebookId=" + encodeURIComponent(ebookId) : "";
       return request("/api/reader/notes" + suffix);
     },
-    createNote: function (note) { return request("/api/reader/notes", { method: "POST", body: note }); },
-    updateNote: function (id, note) { return request("/api/reader/notes/" + encodeURIComponent(id), { method: "PUT", body: note }); },
-    deleteNote: function (id) { return request("/api/reader/notes/" + encodeURIComponent(id), { method: "DELETE" }); }
+    createNote: function (note) {
+      return request("/api/reader/notes", { method: "POST", body: note });
+    },
+    updateNote: function (id, note) {
+      return request("/api/reader/notes/" + encodeURIComponent(id), { method: "PUT", body: note });
+    },
+    deleteNote: function (id) {
+      return request("/api/reader/notes/" + encodeURIComponent(id), { method: "DELETE" });
+    },
   };
 
   global.YejianAPI = Object.freeze(api);

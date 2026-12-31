@@ -1,0 +1,55 @@
+/* 页间设计令牌：主题色、字体、焦点、书封配色与阅览室夜色只在这里定义。 */
+
+:root {
+  --paper: #f2f4ea;
+  --paper-deep: #e7ecdc;
+  --surface: #fffef8;
+  --ink: #17352d;
+  --ink-soft: #51675f;
+  --forest: #0e5a4b;
+  --tangerine: #ff704f;
+  --tangerine-deep: #c94422;
+  --sun: #f6cb5b;
+  --sky-active: #e3f0eb;
+  --line: rgba(23, 53, 45, 0.17);
+  --line-strong: rgba(23, 53, 45, 0.28);
+  --font-display:
+    "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+  --font-body:
+    "MiSans", "HarmonyOS Sans SC", "Noto Sans CJK SC", "Microsoft YaHei UI", "Microsoft YaHei",
+    sans-serif;
+  --shadow-primary: 3px 3px 0 var(--ink);
+  --focus: #1a57c4;
+
+  /* 六种书封配色，文字与底色保持足够对比度 */
+  --forest-bg: #0e5a4b;
+  --forest-ink: #fff6df;
+  --forest-accent: #ffcb69;
+  --tomato-bg: #ff7558;
+  --tomato-ink: #172d27;
+  --tomato-accent: #ffe38f;
+  --mustard-bg: #f5c956;
+  --mustard-ink: #172d27;
+  --mustard-accent: #e65238;
+  --blue-bg: #2a5ccf;
+  --blue-ink: #fff6df;
+  --blue-accent: #ffcf6a;
+  --plum-bg: #6e3d7c;
+  --plum-ink: #fff1dc;
+  --plum-accent: #ffb38a;
+  --sky-bg: #7bc9dd;
+  --sky-ink: #143a42;
+  --sky-accent: #fff3d0;
+}
+
+:root {
+  --room-bg: #143b33;
+  --room-deep: #0b2a24;
+  --room-ink: #fff6df;
+  --room-soft: #b8cfc1;
+  --room-muted: #93b3a5;
+  --room-line: rgba(255, 246, 223, 0.15);
+  --room-gold: #f6cb5b;
+  --room-gold-soft: #ffe4a0;
+  --room-clay: #ff8a6a;
+}

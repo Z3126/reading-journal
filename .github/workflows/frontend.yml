@@ -12,7 +12,7 @@ permissions:
 jobs:
   browser-tests:
     name: Offline browser acceptance
-    # Playwright 1.56.1 的浏览器依赖矩阵不支持 ubuntu-26.04；固定到受支持的 24.04。
+    # Playwright 1.56.1's dependency matrix does not include every newer Ubuntu release.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -26,8 +26,59 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Lint and format checks
+        run: |
+          npm run lint
+          npm run format:check
+
       - name: Install Playwright Chromium with system libraries
         run: npx playwright install --with-deps chromium
 
-      - name: Run bookshelf and EPUB reader tests
+      - name: Run offline browser acceptance
         run: npm run test:all
+
+  cloud-contract:
+    name: Cross-repo browser contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout frontend
+        uses: actions/checkout@v4
+        with:
+          path: frontend
+
+      - name: Checkout current backend main
+        run: git clone --depth 1 https://github.com/Z3126/java-book-manager.git backend
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build backend JAR without rerunning unit tests
+        working-directory: backend
+        run: mvn -B -ntp -DskipTests package
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser contract against the real JAR
+        working-directory: frontend
+        env:
+          BACKEND_JAR: ${{ github.workspace }}/backend/target/book-manager.jar
+        run: npm run test:cloud
